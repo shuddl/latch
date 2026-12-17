@@ -127,7 +127,15 @@ export function createApp(
     );
   });
 
-  app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'No such endpoint' } }, 404));
+  // Anything outside /v1 is the web app. In production the platform serves those files
+  // before this Worker runs (wrangler.toml [assets]); this fallback covers any request that
+  // reaches the Worker anyway, so the app and the API always share one origin.
+  app.notFound((c) => {
+    if (!c.req.path.startsWith('/v1/') && c.req.path !== '/v1' && c.env.ASSETS) {
+      return c.env.ASSETS.fetch(c.req.raw);
+    }
+    return c.json({ error: { code: 'NOT_FOUND', message: 'No such endpoint' } }, 404);
+  });
 
   // Run a mutating handler under optional Idempotency-Key replay protection.
   async function idempotent(c: Context<AppEnv>, run: () => Promise<Resp>) {

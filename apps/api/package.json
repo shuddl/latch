@@ -4,12 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy",
+    "dev": "pnpm --filter @latch/web build && wrangler dev",
+    "deploy": "pnpm --filter @latch/web build && wrangler deploy",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:workers": "vitest run --config vitest.workers.config.ts"
+    "test:workers": "pnpm --filter @latch/web build && vitest run --config vitest.workers.config.ts"
   },
   "dependencies": {
     "@latch/canonical": "workspace:*",

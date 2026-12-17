@@ -111,6 +111,11 @@ markers. Both Durable Objects are now implemented (`HandshakeDO` hosts the HSP p
 - **OP-2 — Connectivity spike (R1):** SFTP/AS2 in the Workers runtime is unproven. → M2.1/3.2. Inbound today is the HTTP `ingest` endpoint + queue consumer.
 - **OP-4 — PDF guide ingestion:** `ingestSpec` takes guide *text*; PDF/DOCX upload + Anthropic native-PDF path not wired. → M1.1 follow-up.
 
+**Runs for real (launch mission phase 1, 2026-12)**
+- **Fixed:** the bilateral handshake crashed on the Workers runtime (a `CryptoKey` cannot be stored in Durable Object storage); the web app could not reach the API from a browser (no CORS — now one origin, the Worker serves the app); the queue consumer silently dropped unprocessable messages (now dead-lettered with a reason).
+- **Added:** `pnpm test:workers` (tests inside workerd), `pnpm e2e` (Playwright against the real app), `pnpm smoke --url`. All three run in CI.
+- The mission's contract, phases and progress live in `.shipwright/state.md`.
+
 **Production hardening (before M5 GA)**
 - **PG-1 — Rate limiting:** DONE (M5.2). Per-tenant fixed-window limiter injected into `createApp` (`RateLimiter` seam: `InMemoryRateLimiter` for tests/dev, `KvRateLimiter` for prod — fails open on a KV hiccup). Middleware sets `X-RateLimit-*`, returns 429 + `Retry-After` over the limit; health is exempt; limit configurable via `LATCH_RATE_LIMIT` (default 300/60s). **Note:** KV is eventually consistent → a *soft* limit; a Durable Object gives hard per-tenant/connection limits if needed (ties to the 2.3 ConnectionDO follow-up).
 - **PG-2 — Auth:** dev-stub `X-Latch-Dev-Org` header only (intentional, CLAUDE.md §2.3). → M5.1 Clerk.

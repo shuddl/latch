@@ -21,7 +21,9 @@ export interface HandshakePartyInput {
   cases: { name: string; input: string }[];
 }
 
-const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? 'http://127.0.0.1:8787';
+// Same origin by default: the API Worker serves this app (apps/api/wrangler.toml [assets]),
+// and `vite dev` proxies /v1 to it. Set VITE_API_URL only to point at a different API.
+const BASE = (import.meta.env.VITE_API_URL as string | undefined) ?? '';
 const ORG = (import.meta.env.VITE_DEV_ORG as string | undefined) ?? 'default';
 
 export class ApiError extends Error {

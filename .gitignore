@@ -480,3 +480,7 @@ FodyWeavers.xsd
 
 # shipwright-forge — rendered map (regenerated from state.md)
 .shipwright/map.html
+
+# Playwright output
+test-results/
+playwright-report/

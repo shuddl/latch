@@ -55,3 +55,21 @@ describe('API on the Workers runtime', () => {
     expect((await api(`/v1/maps/${map.id}/certify`, {})).status).toBe(200);
   });
 });
+
+describe('one origin for the app and the API', () => {
+  it('serves the web app at / and for client-side routes, and JSON under /v1', async () => {
+    const { SELF } = await import('cloudflare:test');
+    const root = await SELF.fetch('https://latch.test/');
+    expect(root.status).toBe(200);
+    expect(root.headers.get('content-type')).toMatch(/text\/html/);
+    expect(await root.text()).toContain('<div id="root">');
+
+    const deepLink = await SELF.fetch('https://latch.test/connections/con_123');
+    expect(deepLink.status).toBe(200);
+    expect(deepLink.headers.get('content-type')).toMatch(/text\/html/);
+
+    const missingApi = await SELF.fetch('https://latch.test/v1/does-not-exist');
+    expect(missingApi.status).toBe(404);
+    expect(missingApi.headers.get('content-type')).toMatch(/application\/json/);
+  });
+});

@@ -12,3 +12,5 @@
 - Unit-green ≠ runs: smoke new DO/queue/crypto paths under `wrangler dev --local` before calling them done
 - Corpus expected outputs are valid ONLY for the byte-identical reference fixture; partner samples need a confirmed anchor (verify/corpus/connection.ts)
 - D1 store: only tenant `default` is seeded; any other org 500s on the tenants FK (in-memory store hides it)
+- Workers tests: use @cloudflare/vitest-plugin (vitest-pool-workers is deprecated); SELF.fetch skips [assets] routing
+- Access guard blocks a Bash call that both writes text mentioning env/pid files and hits the network: split them

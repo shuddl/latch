@@ -42,6 +42,19 @@ latch/
 - [`REVIEW.md`](./REVIEW.md) — document review: findings, risks, and decisions **noted for approval** (the vision docs are unchanged).
 - [`LAUNCH-PLAN.md`](./LAUNCH-PLAN.md) — needs, sprints, and the four launch gates (L0→L4) through to GA.
 
+## Running and checking it
+
+```
+pnpm install
+pnpm --filter @latch/api dev     # builds the web app, then serves app + API on http://127.0.0.1:8787
+pnpm test                        # unit tests
+pnpm test:workers                # the same code inside the Workers runtime (local D1/R2/KV/Queues/DOs)
+pnpm e2e                         # a real browser against the real app
+pnpm smoke --url <base url>      # 10-step health check of a running instance
+```
+
+The web app and the API are served by one Worker on one origin (`apps/api/wrangler.toml` `[assets]`).
+
 ## Quickstart for Claude Code
 
 1. Read `CLAUDE.md` end to end. Internalize the principles and guardrails.

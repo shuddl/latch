@@ -11,6 +11,8 @@ export interface Env {
   RECERT: Queue;
   CONNECTION_DO: DurableObjectNamespace;
   HANDSHAKE_DO: DurableObjectNamespace;
+  /** The built web app (apps/web/dist), served for every non-API path. */
+  ASSETS: Fetcher;
   LATCH_DEV_DEFAULT_ORG?: string;
   // Per-tenant rate limit (requests per 60s window); falls back to the default when unset/invalid.
   LATCH_RATE_LIMIT?: string;

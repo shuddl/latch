@@ -184,9 +184,9 @@ flowchart TD
 | T-003 | Workers-runtime test harness | done | builder | T-002 | M | `pnpm test:workers` runs ≥1 passing test inside workerd with D1/R2/KV/queues/DOs bound :: `pnpm test:workers` | Set up tests that run on the real platform |
 | T-004 | Runtime tests: handshake + sequencer Durable Objects | done | builder | T-001,T-003 | M | bilateral handshake 200 + 2 verified signatures, eviction resume, mismatch fails closed, sequencer monotonic across eviction (≥6 tests) :: `pnpm test:workers` | Prove the handshake and document numbering on the real platform |
 | T-005 | Dead-letter queue + runtime tests for queue and store | done | builder | T-003 | M | consumer acks good, retries failures, poison message reaches DLQ; D1/R2 hero flow persists (≥6 tests) :: `pnpm test:workers` | Make sure a bad file is set aside instead of lost, and saving works for real |
-| T-006 | Serve the web app from the API Worker | todo | builder | T-002 | M | `GET /` returns the app HTML and `GET /v1/health` returns JSON from one `wrangler dev`; web client uses same-origin by default :: curl both on local Worker | Put the website and the service on one address so the browser can talk to it |
+| T-006 | Serve the web app from the API Worker | done | builder | T-002 | M | `GET /` returns the app HTML and `GET /v1/health` returns JSON from one `wrangler dev`; web client uses same-origin by default :: curl both on local Worker | Put the website and the service on one address so the browser can talk to it |
 | T-007 | Browser smoke rig, proven red and green | todo | builder | T-006 | M | Playwright fixture hero flow passes with 0 console errors; one deliberate break shows it red :: `pnpm e2e` | Add a robot that clicks through the app in a real browser |
-| T-008 | `pnpm smoke --url` script | todo | builder | T-006 | S | hero flow over HTTP exits 0 against local Worker, non-zero against a dead URL :: `pnpm smoke --url http://127.0.0.1:8787` | A one-line health check we can later point at the live site |
+| T-008 | `pnpm smoke --url` script | done | builder | T-006 | S | hero flow over HTTP exits 0 against local Worker, non-zero against a dead URL :: `pnpm smoke --url http://127.0.0.1:8787` | A one-line health check we can later point at the live site |
 | T-009 | CI runs Workers tests and e2e | todo | builder | T-004,T-005,T-007 | S | CI workflow has both jobs and is green on the PR :: check-runs API | Have every change checked on the real platform automatically |
 
 ## Human Lane
@@ -197,6 +197,8 @@ flowchart TD
 ## Completed Tasks
 | ID | Title | Phase | Completed At | Verified |
 |----|-------|-------|--------------|----------|
+| T-008 | `pnpm smoke --url` script | runs-for-real | 2026-12-17T01:40Z | ✅ |
+| T-006 | Serve the web app from the API Worker | runs-for-real | 2026-12-17T01:34Z | ✅ |
 | T-005 | Dead-letter queue + runtime tests for queue and store | runs-for-real | 2026-12-17T01:32Z | ✅ |
 | T-004 | Runtime tests: handshake + sequencer Durable Objects | runs-for-real | 2026-12-17T01:32Z | ✅ |
 | T-003 | Workers-runtime test harness | runs-for-real | 2026-12-17T01:31Z | ✅ |
@@ -213,6 +215,8 @@ flowchart TD
 - 2026-12-17T01:31Z · builder · T-003 · done · evidence: pnpm test:workers: 4 passed inside workerd (D1 migrations applied, R2/KV bound)
 - 2026-12-17T01:32Z · builder · T-004 · done · evidence: pnpm test:workers: handshake.wtest (4: 200+2 sigs, sig verify, eviction, fail-closed) + connection.wtest (3) green
 - 2026-12-17T01:32Z · builder · T-005 · done · evidence: pnpm test:workers: queue.wtest (5: ack, redelivery, DLQ x2, retry) + app.wtest (4) green; dead_letter_queue in wrangler.toml
+- 2026-12-17T01:34Z · builder · T-006 · done · evidence: wrangler dev: / 200 text/html, /connections/x 200 html, /v1/health 200 json, /v1/nope 404 json; app.wtest one-origin test green
+- 2026-12-17T01:40Z · builder · T-008 · done · evidence: pnpm smoke --url http://127.0.0.1:8787: 10 checks, exit 0; dead URL exit 1
 
 ## Capability Gaps
 - (none)

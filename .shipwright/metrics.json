@@ -119,23 +119,49 @@
     {
       "ts": "2026-12-17T01:32:59.546Z",
       "type": "map-render"
+    },
+    {
+      "ts": "2026-12-17T01:33:35.682Z",
+      "type": "task-start",
+      "task": "T-006",
+      "size": "M"
+    },
+    {
+      "ts": "2026-12-17T01:34:28.315Z",
+      "type": "task-done",
+      "task": "T-006",
+      "size": "M"
+    },
+    {
+      "ts": "2026-12-17T01:34:28.359Z",
+      "type": "map-render"
+    },
+    {
+      "ts": "2026-12-17T01:40:37.234Z",
+      "type": "task-done",
+      "task": "T-008",
+      "size": "S"
+    },
+    {
+      "ts": "2026-12-17T01:40:37.278Z",
+      "type": "map-render"
     }
   ],
   "rollup": {
-    "computedAt": "2026-12-17T01:32:59.546Z",
-    "eventCount": 24,
+    "computedAt": "2026-12-17T01:40:37.278Z",
+    "eventCount": 29,
     "firstPassGateRate": null,
     "gatesSeen": 0,
     "reworkRatio": 0,
-    "tasksDone": 5,
+    "tasksDone": 7,
     "reworkTasks": 0,
     "avgCycleMinutes": {
       "S": 0.6,
-      "M": 1.9
+      "M": 1.5
     },
     "mapFreshness": null,
     "stateWrites": 0,
-    "mapRenders": 7,
+    "mapRenders": 9,
     "armoryForged": 0,
     "armoryReused": 6,
     "armoryReuseRate": null,
