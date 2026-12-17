@@ -30,6 +30,7 @@ POST   /v1/connections/:id/pause          Pause processing
 ```
 POST   /v1/connections/:id/guide          Upload companion guide (multipart) → R2; returns upload ref
 POST   /v1/connections/:id/samples        Upload sample EDI file(s) → R2
+POST   /v1/connections/:id/guide          Upload the companion guide: JSON { text } or a raw PDF (application/pdf, ≤5MB) → R2
 POST   /v1/connections/:id/ingest         Start Spec Ingestor → returns { jobId }   (202)
 GET    /v1/specs/:id                       Get the parsed Latch Spec (+ confidence, deviations)
 PATCH  /v1/specs/:id                       Operator correction to a spec field → bumps version

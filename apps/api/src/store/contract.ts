@@ -109,6 +109,15 @@ export function runStoreContract(makeStore: () => Promise<Store> | Store) {
     expect(await store.getConnectionSpec('other', connection.id)).toBeNull();
   });
 
+  it('guide: stores text or a PDF, latest wins, tenant-scoped', async () => {
+    const { connection } = await seedMap(store, 'default');
+    expect(await store.getGuide('default', connection.id)).toBeNull();
+    await store.putGuide('default', connection.id, { kind: 'text', text: 'B10-02 is the PRO', bytes: 17, uploadedAt: 1 });
+    await store.putGuide('default', connection.id, { kind: 'pdf', base64: 'JVBERi0xLjQ=', bytes: 8, uploadedAt: 2 });
+    expect(await store.getGuide('default', connection.id)).toEqual({ kind: 'pdf', base64: 'JVBERi0xLjQ=', bytes: 8, uploadedAt: 2 });
+    expect(await store.getGuide('other', connection.id)).toBeNull();
+  });
+
   it('sample anchors: confirmations are stored per sample hash and tenant-scoped', async () => {
     const { connection } = await seedMap(store, 'default');
     expect(await store.getSampleAnchors('default', connection.id)).toEqual({});

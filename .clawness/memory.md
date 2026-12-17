@@ -14,3 +14,4 @@
 - D1 store: only tenant `default` is seeded; any other org 500s on the tenants FK (in-memory store hides it)
 - Workers tests: use @cloudflare/vitest-plugin (vitest-pool-workers is deprecated); SELF.fetch skips [assets] routing
 - Access guard blocks a Bash call that both writes text mentioning env/pid files and hits the network: split them
+- AI client (packages/shared/src/llm.ts) uses the official SDK; refusal `fallbacks` param is unverified live until a key exists

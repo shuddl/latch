@@ -10,6 +10,8 @@ export interface IngestInput {
   transactionSet: string;
   x12Version: string;
   guideText?: string;
+  /** The companion guide as a PDF (base64); the model reads it natively. */
+  guidePdfBase64?: string;
   samples: string[];
 }
 
@@ -35,12 +37,22 @@ export async function ingestSpec(client: LlmClient, input: IngestInput): Promise
   const user = [
     `Transaction set: ${input.transactionSet}`,
     `X12 version: ${input.x12Version}`,
-    input.guideText ? `\nCOMPANION GUIDE:\n${input.guideText}` : '\n(no companion guide provided)',
+    input.guideText
+      ? `\nCOMPANION GUIDE:\n${input.guideText}`
+      : input.guidePdfBase64
+        ? '\nThe COMPANION GUIDE is the attached PDF.'
+        : '\n(no companion guide provided)',
     `\nSAMPLE FILES (${input.samples.length}):`,
     ...input.samples.map((s, i) => `--- sample ${i + 1} ---\n${s}`),
   ].join('\n');
 
-  const raw = await client.extractJson({ system: SYSTEM, user });
+  const raw = await client.extractJson({
+    system: SYSTEM,
+    user,
+    ...(input.guidePdfBase64 && !input.guideText
+      ? { documents: [{ mediaType: 'application/pdf' as const, base64: input.guidePdfBase64 }] }
+      : {}),
+  });
   const parsed = latchSpecSchema.safeParse(raw);
   if (!parsed.success) {
     throw new LatchError('VALIDATION', 'Spec ingestor produced an invalid spec', {

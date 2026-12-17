@@ -613,4 +613,96 @@ describe('control-plane API', () => {
       expect(result.records[0].forwardMatch).toBe(false);
     });
   });
+
+  // ── Companion guide upload ──────────────────────────────────────────────────────
+  describe('companion guide upload', () => {
+    const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3]); // "%PDF-1.4…"
+    const SPEC = {
+      transactionSet: '214',
+      x12Version: '004010',
+      segments: [{ tag: 'B10', required: true, elements: [{ position: 2, name: 'PRO', usage: 'required', confidence: 1 }] }],
+      loops: [],
+      deviations: [],
+      confidence: 1,
+    };
+    /** Build-time AI stand-in that records what it was sent. */
+    function recordingLlm() {
+      const seen: Parameters<LlmClient['extractJson']>[0][] = [];
+      const client: LlmClient = {
+        extractJson: async (opts) => {
+          seen.push(opts);
+          return opts.system.includes('transform rules') ? MAP_214_STATUSEVENT.rules : SPEC;
+        },
+      };
+      return { client, seen };
+    }
+    function rig() {
+      const { client, seen } = recordingLlm();
+      const store = new InMemoryStore();
+      const app = createApp(() => store, () => client);
+      const send = (path: string, init: RequestInit) => app.request(path, init, ENV);
+      const postJson = (path: string, body: unknown) =>
+        send(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { send, postJson, seen };
+    }
+    async function connection(r: ReturnType<typeof rig>) {
+      const partner = (await (await r.postJson('/v1/partners', { name: 'P' })).json()) as Json;
+      const conn = (await (
+        await r.postJson('/v1/connections', { partnerId: partner.id, direction: 'inbound', transactionSet: '214', connectivity: { type: 'api' } })
+      ).json()) as Json;
+      await r.postJson(`/v1/connections/${conn.id}/samples`, { samples: [FIXTURE_214] });
+      return conn;
+    }
+    const uploadPdf = (r: ReturnType<typeof rig>, connId: string, bytes: Uint8Array, type = 'application/pdf') =>
+      r.send(`/v1/connections/${connId}/guide`, { method: 'POST', headers: { 'Content-Type': type }, body: bytes });
+
+    it('stores a PDF and hands it to the model as a document when generating the map', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const up = await uploadPdf(r, conn.id, PDF);
+      expect(up.status).toBe(201);
+      expect(await up.json()).toMatchObject({ kind: 'pdf', bytes: PDF.byteLength });
+
+      expect((await r.postJson(`/v1/connections/${conn.id}/generate-map`, {})).status).toBe(201);
+      const ingest = r.seen.find((o) => !o.system.includes('transform rules'))!;
+      expect(ingest.documents).toEqual([{ mediaType: 'application/pdf', base64: Buffer.from(PDF).toString('base64') }]);
+      expect(ingest.user).toContain('attached PDF');
+    });
+
+    it('stores pasted text and sends it inline, with no document', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const up = await r.postJson(`/v1/connections/${conn.id}/guide`, { text: 'B10-02 carries the PRO number.' });
+      expect(up.status).toBe(201);
+      await r.postJson(`/v1/connections/${conn.id}/generate-map`, {});
+      const ingest = r.seen.find((o) => !o.system.includes('transform rules'))!;
+      expect(ingest.user).toContain('B10-02 carries the PRO number.');
+      expect(ingest.documents).toBeUndefined();
+    });
+
+    it('refuses a file that is not a PDF, in plain words', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const res = await uploadPdf(r, conn.id, new TextEncoder().encode('PK\u0003\u0004 this is a zip'));
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Json).error.message).toMatch(/not a PDF/);
+    });
+
+    it('refuses a PDF over the 5MB limit', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const big = new Uint8Array(5_000_001);
+      big.set(PDF);
+      const res = await uploadPdf(r, conn.id, big);
+      expect(res.status).toBe(413);
+      expect(((await res.json()) as Json).error.message).toMatch(/5MB limit/);
+    });
+
+    it('refuses an unsupported content type and an unknown connection', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      expect((await uploadPdf(r, conn.id, PDF, 'application/msword')).status).toBe(415);
+      expect((await uploadPdf(r, 'con_missing', PDF)).status).toBe(404);
+    });
+  });
 });

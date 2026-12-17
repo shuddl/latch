@@ -39,6 +39,22 @@ import { z } from 'zod';
 
 const ORG_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
+/** Every PDF starts with these bytes ("%PDF-"). */
+const PDF_MAGIC = [0x25, 0x50, 0x44, 0x46, 0x2d] as const;
+export function isPdf(bytes: Uint8Array): boolean {
+  return bytes.length >= PDF_MAGIC.length && PDF_MAGIC.every((b, i) => bytes[i] === b);
+}
+
+/** Base64 of raw bytes, encoded in chunks so a multi-megabyte file cannot overflow the stack. */
+const BASE64_CHUNK = 0x8000;
+export function toBase64(bytes: Uint8Array): string {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK));
+  }
+  return btoa(binary);
+}
+
 interface Resp {
   status: ContentfulStatusCode;
   body: unknown;
@@ -220,6 +236,40 @@ export function createApp(
     return c.json({ connectionId: connection.id, sampleCount: total });
   });
 
+  // ── Companion guide (pasted text, or the partner's PDF) ──────────────────────
+  // JSON `{ text }` for a pasted guide, or the raw bytes of a PDF with
+  // `Content-Type: application/pdf`. Stored for this connection; `generate-map` reads it.
+  app.post('/v1/connections/:id/guide', async (c) => {
+    const store = c.get('store');
+    const tenantId = c.get('tenantId');
+    const connection = await store.getConnection(tenantId, c.req.param('id'));
+    if (!connection) throw new LatchError('NOT_FOUND', 'Connection not found');
+
+    const limitMb = Math.round(LIMITS.maxGuideBytes / 1_000_000);
+    const tooLarge = () => new LatchError('VALIDATION', `The companion guide exceeds the ${limitMb}MB limit.`, { status: 413 });
+    const contentType = (c.req.header('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+    const uploadedAt = Date.now();
+
+    if (contentType === 'application/pdf') {
+      // Refuse on the declared size before reading the body, then again on the real size.
+      if (Number(c.req.header('content-length') ?? 0) > LIMITS.maxGuideBytes) throw tooLarge();
+      const bytes = new Uint8Array(await c.req.arrayBuffer());
+      if (bytes.byteLength > LIMITS.maxGuideBytes) throw tooLarge();
+      if (!isPdf(bytes)) {
+        throw new LatchError('VALIDATION', 'That file is not a PDF. Upload the guide as a PDF, or paste its text.');
+      }
+      await store.putGuide(tenantId, connection.id, { kind: 'pdf', base64: toBase64(bytes), bytes: bytes.byteLength, uploadedAt });
+      return c.json({ connectionId: connection.id, kind: 'pdf', bytes: bytes.byteLength }, 201);
+    }
+    if (contentType === 'application/json') {
+      const { text } = await readJson(c, z.object({ text: boundedText(LIMITS.maxGuideBytes, 'The companion guide') }));
+      const bytes = new TextEncoder().encode(text).byteLength;
+      await store.putGuide(tenantId, connection.id, { kind: 'text', text, bytes, uploadedAt });
+      return c.json({ connectionId: connection.id, kind: 'text', bytes }, 201);
+    }
+    throw new LatchError('VALIDATION', 'Send the guide as a PDF (application/pdf) or as JSON { "text": "…" }.', { status: 415 });
+  });
+
   // ── Maps (register the declarative map; default to the 214 map) ──────────────
   app.post('/v1/connections/:id/maps', (c) =>
     idempotent(c, async () => {
@@ -291,10 +341,14 @@ export function createApp(
         z.object({ guideText: boundedText(LIMITS.maxGuideBytes, 'The companion guide').optional() }).default({}),
       );
 
+      // The guide: text sent with this request wins; otherwise whatever was uploaded.
+      const stored = body.guideText ? null : await store.getGuide(tenantId, connection.id);
+      const guideText = body.guideText ?? (stored?.kind === 'text' ? stored.text : undefined);
       const { spec, lowConfidence } = await ingestSpec(llm, {
         transactionSet: connection.transactionSet,
         x12Version: connection.x12Version,
-        ...(body.guideText ? { guideText: body.guideText } : {}),
+        ...(guideText ? { guideText } : {}),
+        ...(stored?.kind === 'pdf' ? { guidePdfBase64: stored.base64 } : {}),
         samples,
       });
       // Keep what was learned: the spec decides what certification must cover (docs/07).

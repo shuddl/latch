@@ -88,6 +88,11 @@ export interface ConfirmedSample {
   confirmedAt: number;
 }
 
+/** The partner's companion guide as uploaded: pasted text, or a PDF kept byte-for-byte. */
+export type StoredGuide =
+  | { kind: 'text'; text: string; bytes: number; uploadedAt: number }
+  | { kind: 'pdf'; base64: string; bytes: number; uploadedAt: number };
+
 export interface Store {
   // Partners
   createPartner(tenantId: string, data: CreatePartnerData): Promise<Partner>;
@@ -116,6 +121,10 @@ export interface Store {
   // what certification must cover for this partner (docs/07).
   putConnectionSpec(tenantId: string, connectionId: string, spec: LatchSpec): Promise<void>;
   getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null>;
+
+  // The companion guide for this connection (latest upload wins).
+  putGuide(tenantId: string, connectionId: string, guide: StoredGuide): Promise<void>;
+  getGuide(tenantId: string, connectionId: string): Promise<StoredGuide | null>;
 
   // Maps (record metadata + the declarative artifact blob)
   createMap(tenantId: string, data: CreateMapData): Promise<MapRecord>;

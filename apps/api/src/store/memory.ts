@@ -11,6 +11,7 @@ import type {
   AccreteSpecData,
   Clock,
   ConfirmedSample,
+  StoredGuide,
   ControlNumbers,
   CreateCertificationData,
   CreateConnectionData,
@@ -34,6 +35,7 @@ interface TenantData {
   samples: Map<string, string[]>; // connectionId → raw EDI
   anchors: Map<string, Record<string, ConfirmedSample>>; // connectionId → sampleHash → confirmation
   specs: Map<string, LatchSpec>; // connectionId → latest Latch Spec
+  guides: Map<string, StoredGuide>; // connectionId → latest companion guide
   maps: Map<string, MapRecord>;
   artifacts: Map<string, MapArtifact>; // mapId → artifact
   certifications: Map<string, Certification>;
@@ -51,6 +53,7 @@ function emptyTenant(): TenantData {
     samples: new Map(),
     anchors: new Map(),
     specs: new Map(),
+    guides: new Map(),
     maps: new Map(),
     artifacts: new Map(),
     certifications: new Map(),
@@ -156,6 +159,14 @@ export class InMemoryStore implements Store {
   async getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null> {
     const spec = this.t(tenantId).specs.get(connectionId);
     return spec ? clone(spec) : null;
+  }
+
+  async putGuide(tenantId: string, connectionId: string, guide: StoredGuide): Promise<void> {
+    this.t(tenantId).guides.set(connectionId, clone(guide));
+  }
+  async getGuide(tenantId: string, connectionId: string): Promise<StoredGuide | null> {
+    const guide = this.t(tenantId).guides.get(connectionId);
+    return guide ? clone(guide) : null;
   }
 
   async createMap(tenantId: string, data: CreateMapData): Promise<MapRecord> {

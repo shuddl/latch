@@ -26,6 +26,7 @@ import type {
   AccreteSpecData,
   Clock,
   ConfirmedSample,
+  StoredGuide,
   ControlNumbers,
   CreateCertificationData,
   CreateConnectionData,
@@ -246,6 +247,16 @@ export class D1R2Store implements Store {
   }
   async getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null> {
     return (await this.getJson<LatchSpec>(this.connectionSpecKey(tenantId, connectionId))) ?? null;
+  }
+
+  private guideKey(tenantId: string, connectionId: string): string {
+    return `guides/${tenantId}/${connectionId}.json`;
+  }
+  async putGuide(tenantId: string, connectionId: string, guide: StoredGuide): Promise<void> {
+    await this.putJson(this.guideKey(tenantId, connectionId), guide);
+  }
+  async getGuide(tenantId: string, connectionId: string): Promise<StoredGuide | null> {
+    return (await this.getJson<StoredGuide>(this.guideKey(tenantId, connectionId))) ?? null;
   }
 
   // ── Maps (+ the synthetic spec the FK requires) ──────────────────────────────
