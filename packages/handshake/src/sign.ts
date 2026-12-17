@@ -56,6 +56,16 @@ export async function generateKeyPair(): Promise<KeyPair> {
   return { publicKey: abToB64(spki), privateKey: kp.privateKey };
 }
 
+/** Serialize a private key (base64 PKCS#8) so it can be persisted. A WebCrypto key handle is
+ *  NOT structured-cloneable on Workers, so Durable Object storage cannot hold one directly. */
+export async function exportPrivateKey(privateKey: KeyHandle): Promise<string> {
+  return abToB64(await subtle().exportKey('pkcs8', privateKey));
+}
+/** Rebuild a signing key from `exportPrivateKey` output. Non-extractable once loaded. */
+export async function importPrivateKey(pkcs8B64: string): Promise<KeyHandle> {
+  return subtle().importKey('pkcs8', b64ToBytes(pkcs8B64), { name: 'Ed25519' }, false, ['sign']);
+}
+
 async function signBytes(privateKey: KeyHandle, data: Uint8Array): Promise<string> {
   return abToB64(await subtle().sign({ name: 'Ed25519' }, privateKey, data));
 }

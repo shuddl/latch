@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="20">
+<title>Mission Map</title>
+<style>
+  /* Owner-first Mission Map. Base #000/#FFF; #39FF14 ≤3 per viewport
+     (journey node, one "Your move" verb, the behind-schedule accent).
+     At 100% the whole canvas inverts. All engine jargon lives inside
+     .engine expanders, collapsed by default. */
+  @font-face { font-family: 'Raleway'; src: local('Raleway Light'), local('Raleway-Light'); font-weight: 200; }
+  @font-face { font-family: 'Arimo'; src: local('Arimo'), local('Arimo Regular'); font-weight: 400; }
+  :root { --ink:#FFFFFF; --canvas:#000000; --accent:#39FF14; --dim:#9A9A9A; --hair:#2E2E2E;
+    --head:'Raleway','Helvetica Neue',-apple-system,sans-serif; --body:'Arimo',Arial,-apple-system,sans-serif; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { background:var(--canvas); color:var(--ink); font-family:var(--body); font-size:14px; }
+  body { min-height:100vh; padding:34px 6% 80px 6%; }
+  body.done { background:var(--ink); color:var(--canvas); }
+  body.done .hairline, body.done .seg { border-color:#C9C9C9; }
+
+  header { display:flex; justify-content:space-between; align-items:baseline; gap:20px; margin-bottom:8px; }
+  #goal { font-family:var(--head); font-weight:200; font-size:34px; letter-spacing:.03em; max-width:78%; line-height:1.25; }
+  #pulse { font-size:11px; color:var(--dim); white-space:nowrap; }
+  #headline { font-size:14px; color:var(--dim); margin-bottom:30px; }
+  body.done #headline { color:#555; }
+
+  /* ── Layer 1: the journey line ── */
+  #journey { margin:26px 0 8px 0; }
+  #track { display:flex; gap:6px; height:34px; align-items:stretch; }
+  .seg { position:relative; border:1px solid var(--ink); }
+  .seg.done-seg { background:var(--ink); border-color:var(--ink); }
+  body.done .seg.done-seg { background:var(--canvas); border-color:var(--canvas); }
+  .seg.future { border-color:var(--hair); }
+  .seg .node { position:absolute; top:50%; transform:translate(-50%,-50%); width:16px; height:16px; border-radius:50%;
+               background:var(--accent); box-shadow:0 0 16px var(--accent); }
+  .seg .part-fill { position:absolute; left:0; top:0; bottom:0; background:var(--ink); }
+  #finish-flag { display:flex; justify-content:space-between; margin-top:10px; font-size:12px; color:var(--dim); }
+  #labels { display:flex; gap:6px; margin-top:8px; }
+  .lab { font-family:var(--head); font-weight:200; font-size:17px; letter-spacing:.03em; }
+  .lab .lab-sub { font-family:var(--body); font-size:12px; color:var(--dim); margin-top:3px; max-width:340px; line-height:1.5; }
+  body.done .lab .lab-sub { color:#555; }
+  #timeband { margin-top:18px; font-size:12px; color:var(--dim); line-height:1.8; }
+  #timeband b { color:var(--ink); font-weight:400; }
+  body.done #timeband b { color:var(--canvas); }
+  #timeband .behind { color:var(--accent); border-bottom:1px solid var(--accent); }
+
+  /* ── Layer 2: Your move ── */
+  #your-move { background:var(--ink); color:var(--canvas); padding:26px 30px; margin:38px 0 8px 0; max-width:760px; }
+  #your-move h2 { font-family:var(--head); font-weight:200; font-size:28px; margin-bottom:14px; }
+  .mv { margin:12px 0; line-height:1.7; font-size:15px; }
+  .mv b { font-weight:700; }
+  .mv:first-of-type b { border-bottom:2px solid var(--accent); }
+  body.done #your-move { background:var(--canvas); color:var(--ink); }
+  #all-clear { margin:38px 0 8px 0; color:var(--dim); font-size:14px; }
+
+  /* ── Layer 3: the story ── */
+  #story { margin-top:40px; max-width:760px; }
+  .card { border-top:1px solid var(--hair); padding:22px 4px; }
+  .card h3 { font-family:var(--head); font-weight:200; font-size:24px; letter-spacing:.03em; margin-bottom:8px; }
+  .card.done-card h3::after { content:"  ■"; font-size:14px; }
+  .card p { line-height:1.7; margin:4px 0; }
+  .card .health { color:var(--ink); margin-top:6px; }
+  body.done .card .health { color:var(--canvas); }
+  .card .quiet { color:var(--dim); }
+  body.done .card .quiet, body.done .quiet { color:#555; }
+
+  /* delivery summary (100%) */
+  #delivery h2 { font-family:var(--head); font-weight:200; font-size:28px; margin:36px 0 14px 0; }
+  #delivery .fin { line-height:2; }
+  #delivery .fin div::before { content:"✓ "; }
+  #delivery a { color:inherit; text-decoration-color:var(--accent); }
+  #delivery .out { margin:10px 0; line-height:1.7; }
+  #done-mark { color:var(--accent); font-family:var(--head); font-weight:200; font-size:28px; margin-top:30px; }
+
+  /* ── Layer 4: engine rooms ── */
+  .eng-toggle { font-size:11px; color:var(--dim); cursor:pointer; letter-spacing:.08em; text-transform:uppercase;
+                border:none; background:none; font-family:var(--body); padding:6px 0; }
+  .eng-toggle:hover { color:var(--ink); }
+  body.done .eng-toggle:hover { color:var(--canvas); }
+  .engine { display:none; font-size:12px; color:var(--dim); line-height:1.8; margin-top:10px; white-space:pre-wrap;
+            border-left:1px solid var(--hair); padding-left:14px; }
+  .card.open .engine, #mission-room.open .engine { display:block; }
+  #mission-room { margin-top:44px; max-width:760px; border-top:1px solid var(--hair); padding-top:14px; }
+  code { font-family:ui-monospace,Menlo,monospace; font-size:11px; }
+  #hint { position:fixed; bottom:12px; left:6%; font-size:10px; color:var(--dim); letter-spacing:.08em; }
+</style>
+</head>
+<body>
+<header><div id="goal"></div><div id="pulse"></div></header>
+<div id="headline"></div>
+<section id="journey"><div id="track"></div><div id="labels"></div><div id="timeband"></div></section>
+<section id="your-move" style="display:none"><h2>Your move</h2><div id="mv-items"></div></section>
+<div id="all-clear" style="display:none"></div>
+<section id="story"></section>
+<section id="mission-room"><button class="eng-toggle">engine room — full technical detail</button><div class="engine" id="mission-engine"></div></section>
+<div id="hint">press e for engine rooms · j/k to walk steps</div>
+
+<script id="mission-data" type="application/json">{"mission":"Latch — production launch","plainGoal":"Latch runs on the live site, a new partner connection can be set up and proven in the browser, and files can flow in and out securely with real sign-in.","delivery":[],"classes":"software","release":"mvp","phase":"runs-for-real","status":"hold","baton":"pathfinder","updated":"2026-12-17","dod":{"items":[{"done":false,"text":"D-1: A non-fixture 214 and a non-fixture 204 each go upload guide + samples → AI-generated map → review + confirm → certify PASS → go-live in the browser in ≤3 screens with 0 console errors — verify: `pnpm e2e` (Playwright vs `wrangler dev`, model stubbed for determinism)","plain":"the whole setup flow works in a real browser with files that are not our demo file."},{"done":false,"text":"D-2: An LLM regression set of ≥8 guide→spec→map cases across ≥4 transaction sets runs against the real Anthropic API and reports first-attempt certification pass-rate; baseline recorded in the repo — verify: `pnpm eval:mapgen` output + committed baseline file","plain":"we have a measured number for how often the AI builds a correct map."},{"done":false,"text":"D-3: Coverage targets (required segments, qualifier codes, loop shapes) and the synthetic coverage cases are derived from the connection's Latch Spec, with expected outputs computed without the model; 0 references to the standard reference corpus on the certify path for spec-backed connections — verify: unit tests + grep","plain":"a partner's map is tested against that partner's own rules, not a generic template."},{"done":true,"text":"D-4: `POST /v1/handshake/bilateral` returns 200 with a manifest carrying 2 valid Ed25519 signatures on the Workers runtime, and survives a Durable Object eviction mid-handshake — verify: workerd integration test","plain":"two companies can complete the handshake on the real platform."},{"done":true,"text":"D-5: ≥12 integration tests run on the Workers runtime in CI covering both Durable Objects, the queue consumer (incl. retry and dead-letter), and the D1/R2 store — verify: CI job log","plain":"the parts that only break in production are tested the way production runs them."},{"done":true,"text":"D-6: `pnpm audit --prod` reports 0 high and 0 critical advisories; wrangler is on the current major — verify: command output","plain":"no known serious security holes in what we ship."},{"done":false,"text":"D-7: `https://latch.tp-freight.com/v1/health` returns 200 and the deployed app passes the scripted hero-flow smoke run — verify: `pnpm smoke --url https://latch.tp-freight.com` exit 0","plain":"Latch is live on the internet and works."},{"done":false,"text":"D-8: One documented command provisions every Cloudflare resource idempotently (second run changes nothing) and merges to `main` deploy automatically — verify: two consecutive provisioning runs + a CI deploy log","plain":"anyone can stand the system up again, and updates ship themselves."},{"done":false,"text":"D-9: A file dropped on an SFTP server is ingested, persisted, acknowledged with a 997 written back, and a poison file lands in the dead-letter queue without blocking the rest; a redelivered message creates 0 duplicate transactions — verify: integration test against a local SFTP server","plain":"partners can send files by SFTP and nothing is lost or double-counted."},{"done":false,"text":"D-10: `POST /v1/connections/:id/outbound` builds a certified outbound document (e.g. a 990 answering a 204) with control numbers from the per-connection sequencer, persists raw + canonical, sends via the connection's adapter, and is idempotent under retry — verify: API tests incl. a repeat with the same Idempotency-Key","plain":"Latch can send documents back to partners, numbered correctly, exactly once."},{"done":false,"text":"D-11: Native AS2 on Workers sends and receives signed + encrypted messages and exchanges signed receipts (MDN) with an independent open-source AS2 implementation in both directions; a tampered message is rejected — verify: interop test (external evidence) + ≥8 unit tests","plain":"Latch speaks the secure protocol large partners require, proven against someone else's software."},{"done":false,"text":"D-12: Breaking drift produces an AI-proposed patched map that is shadow re-certified; approval promotes it to the active map and the next identical file transforms cleanly; a failing patch never goes live — verify: API tests (stub model) + 1 recorded run on the real API","plain":"when a partner changes their format, Latch proposes a fix, proves it, and applies it on your say-so."},{"done":false,"text":"D-13: Every `/v1` route except health requires a valid Clerk session; the dev org header is rejected in production; a new organisation is provisioned on first sign-in; the handshake endpoint takes no tenant from the request body; ≥20 cross-tenant tests show 0 leaks — verify: test suite + a 401 from the deployed URL without a token","plain":"real sign-in, and one customer can never reach another's data."},{"done":false,"text":"D-14: Alerts fire on failed transactions, dead-letter depth and certification failures; R2 retention rules are applied; a secret-rotation runbook exists and has been executed once against the deployment — verify: alert test event received, lifecycle config readback, runbook execution log","plain":"you are told when something breaks, old data is cleaned up, and keys can be changed safely."},{"done":false,"text":"D-15: A certification report can be shared by a read-only link with ≥128 bits of entropy, an expiry, and revocation; an expired or revoked link returns 404 — verify: API tests","plain":"you can send a partner proof of certification without giving them a login."},{"done":false,"text":"D-16: Full harness green on the final commit: typecheck, lint, unit, workerd, e2e, build — verify: CI run URL","plain":"every automated check passes."},{"done":false,"text":"D-17: No stub or filler paths ship — verify: grep -rnE \"TOD[O]|FIXM[E]|HAC[K]|not implemented|coming soon\" over apps/ and packages/ = 0 hits","plain":"nothing half-built is left in."},{"done":false,"text":"D-18: Failure paths are proven: ≥40 tests across the mission feed bad input (malformed EDI, bad signatures, expired tokens, wrong tenant, oversized uploads) and assert the handled result; README, TASKS.md and docs/08 match the shipped behaviour — verify: test count by tag + doc review checklist","plain":"we have tested what happens when things go wrong, and the docs are true."}],"done":3,"total":18},"phases":[{"name":"runs-for-real","status":"passed","objective":"Everything that passes in unit tests also runs on the real Workers runtime and in a real browser.","plain":"Makes sure what works in our tests also works on the real platform and in a real browser.","target":"","criteria":[{"done":true,"text":"G-1: `POST /v1/handshake/bilateral` returns 200 with 2 valid signatures on the Workers runtime, including after a forced eviction","evidence":"command","plain":"two companies can complete the handshake on the real platform."},{"done":true,"text":"G-2: ≥12 Workers-runtime tests pass in CI, covering both Durable Objects, the queue consumer (retry + dead-letter) and the D1/R2 store","evidence":"command","plain":"at least 12 checks run the way production runs."},{"done":true,"text":"G-3: `pnpm audit --prod` reports 0 high and 0 critical advisories; wrangler on major 4","evidence":"command","plain":"no known serious security holes in what we ship."},{"done":true,"text":"G-4: The Worker serves the web app at `/` and the API at `/v1` from one origin; a browser run of the fixture hero flow finishes with 0 console errors","evidence":"command","plain":"the app opens and works in a real browser from one address."},{"done":true,"text":"G-5: typecheck 13/13, lint 13/13, unit tests, Workers tests, e2e and build all green on the phase's final commit","evidence":"command","plain":"every automated check passes."}],"harness":["[command] typecheck :: run pnpm typecheck","[command] lint :: run pnpm lint","[command] unit :: run pnpm test","[command] workers :: run pnpm test:workers","[command] audit :: run pnpm audit --prod --audit-level high","[command] build :: run pnpm build","[command] e2e :: run pnpm e2e"],"strikes":0,"completedAt":"2026-12-17T01:44Z"}],"tasks":[{"id":"T-001","title":"Persist handshake signing key as exported bytes","status":"done","agent":"builder","deps":"—","size":"S","ac":"host stores PKCS8, re-imports on load; a storage that structured-clones no longer throws :: `npx vitest run apps/api/src/handshake`","plain":"Fix the crash that stops two companies completing the handshake"},{"id":"T-002","title":"Upgrade hono, zod, wrangler 4","status":"done","agent":"builder","deps":"—","size":"M","ac":"0 high/critical prod advisories; all checks still green :: `pnpm audit --prod --audit-level high && pnpm test`","plain":"Update the building blocks that have known security problems"},{"id":"T-003","title":"Workers-runtime test harness","status":"done","agent":"builder","deps":"T-002","size":"M","ac":"`pnpm test:workers` runs ≥1 passing test inside workerd with D1/R2/KV/queues/DOs bound :: `pnpm test:workers`","plain":"Set up tests that run on the real platform"},{"id":"T-004","title":"Runtime tests: handshake + sequencer Durable Objects","status":"done","agent":"builder","deps":"T-001,T-003","size":"M","ac":"bilateral handshake 200 + 2 verified signatures, eviction resume, mismatch fails closed, sequencer monotonic across eviction (≥6 tests) :: `pnpm test:workers`","plain":"Prove the handshake and document numbering on the real platform"},{"id":"T-005","title":"Dead-letter queue + runtime tests for queue and store","status":"done","agent":"builder","deps":"T-003","size":"M","ac":"consumer acks good, retries failures, poison message reaches DLQ; D1/R2 hero flow persists (≥6 tests) :: `pnpm test:workers`","plain":"Make sure a bad file is set aside instead of lost, and saving works for real"},{"id":"T-006","title":"Serve the web app from the API Worker","status":"done","agent":"builder","deps":"T-002","size":"M","ac":"`GET /` returns the app HTML and `GET /v1/health` returns JSON from one `wrangler dev`; web client uses same-origin by default :: curl both on local Worker","plain":"Put the website and the service on one address so the browser can talk to it"},{"id":"T-007","title":"Browser smoke rig, proven red and green","status":"todo","agent":"builder","deps":"T-006","size":"M","ac":"Playwright fixture hero flow passes with 0 console errors; one deliberate break shows it red :: `pnpm e2e`","plain":"Add a robot that clicks through the app in a real browser"},{"id":"T-008","title":"`pnpm smoke --url` script","status":"done","agent":"builder","deps":"T-006","size":"S","ac":"hero flow over HTTP exits 0 against local Worker, non-zero against a dead URL :: `pnpm smoke --url http://127.0.0.1:8787`","plain":"A one-line health check we can later point at the live site"},{"id":"T-009","title":"CI runs Workers tests and e2e","status":"done","agent":"builder","deps":"T-004,T-005,T-007","size":"S","ac":"CI workflow has both jobs and is green on the PR :: check-runs API","plain":"Have every change checked on the real platform automatically"}],"humanLane":[{"id":"H-0","ask":"Approve the End-State Contract","status":"resolved","since":"2026-11-19","followup":"—"},{"id":"H-1","ask":"Merge pull request #31 (phase 1) so the next phase starts from main","status":"waiting","since":"2026-12-17","followup":"—"},{"id":"H-2","ask":"Add the Anthropic API key as a session secret so AI map quality can be measured","status":"waiting","since":"2026-12-17","followup":"needed in phase proof-real"},{"id":"H-3","ask":"Grant Cloudflare access and approve creating the database, storage, queues and site","status":"waiting","since":"2026-12-17","followup":"needed in phase deploy"}],"relayLog":["2026-11-19 · pathfinder · S0 · contract written, held for approval · .shipwright/state.md","2026-12-17 · pathfinder · S0 · contract approved by owner · metrics.json contract-approved","2026-12-17 · forgemaster · S1 · capability map written, 6 armory refs reused · .shipwright/forge/capability-map.md","2026-12-17 · pathfinder · S2 · phase runs-for-real charted, 9 tasks · .shipwright/epics/mvp/runs-for-real.md","2026-12-17T01:27Z · builder · T-001 · done · evidence: vitest apps/api/src/handshake red on old host.ts (DataCloneError x3), green on fix","2026-12-17T01:29Z · builder · T-002 · done · evidence: pnpm audit --prod: No known vulnerabilities; 228 tests green on zod 4.6.7/hono 4.13.27/wrangler 4/vitest 4.1","2026-12-17T01:31Z · builder · T-003 · done · evidence: pnpm test:workers: 4 passed inside workerd (D1 migrations applied, R2/KV bound)","2026-12-17T01:32Z · builder · T-004 · done · evidence: pnpm test:workers: handshake.wtest (4: 200+2 sigs, sig verify, eviction, fail-closed) + connection.wtest (3) green","2026-12-17T01:32Z · builder · T-005 · done · evidence: pnpm test:workers: queue.wtest (5: ack, redelivery, DLQ x2, retry) + app.wtest (4) green; dead_letter_queue in wrangler.toml","2026-12-17T01:34Z · builder · T-006 · done · evidence: wrangler dev: / 200 text/html, /connections/x 200 html, /v1/health 200 json, /v1/nope 404 json; app.wtest one-origin test green","2026-12-17T01:40Z · builder · T-008 · done · evidence: pnpm smoke --url http://127.0.0.1:8787: 10 checks, exit 0; dead URL exit 1","2026-12-17T01:44Z · builder · T-009 · done · evidence: CI check run 153968645260 success on f6ca6ec (unit + Workers runtime + build + browser)","2026-12-17 · sentinel · GATE runs-for-real · PASS 5/5 · .shipwright/gates/runs-for-real-2026-12-17.md"],"completedTasks":[{"id":"T-009","title":"CI runs Workers tests and e2e","phase":"runs-for-real","completedAt":"2026-12-17T01:44Z"},{"id":"T-008","title":"`pnpm smoke --url` script","phase":"runs-for-real","completedAt":"2026-12-17T01:40Z"},{"id":"T-006","title":"Serve the web app from the API Worker","phase":"runs-for-real","completedAt":"2026-12-17T01:34Z"},{"id":"T-005","title":"Dead-letter queue + runtime tests for queue and store","phase":"runs-for-real","completedAt":"2026-12-17T01:32Z"},{"id":"T-004","title":"Runtime tests: handshake + sequencer Durable Objects","phase":"runs-for-real","completedAt":"2026-12-17T01:32Z"},{"id":"T-003","title":"Workers-runtime test harness","phase":"runs-for-real","completedAt":"2026-12-17T01:31Z"},{"id":"T-002","title":"Upgrade hono, zod, wrangler 4","phase":"runs-for-real","completedAt":"2026-12-17T01:29Z"},{"id":"T-001","title":"Persist handshake signing key as exported bytes","phase":"runs-for-real","completedAt":"2026-12-17T01:27Z"}],"nextUp":["T-007"],"remaining":{"open":1,"done":8,"total":9,"estMinutes":30},"needsYou":[{"id":"H-1","text":"Merge pull request #31 (phase 1) so the next phase starts from main","since":"2026-12-17","followup":"—"},{"id":"H-2","text":"Add the Anthropic API key as a session secret so AI map quality can be measured","since":"2026-12-17","followup":"needed in phase proof-real"},{"id":"H-3","text":"Grant Cloudflare access and approve creating the database, storage, queues and site","since":"2026-12-17","followup":"needed in phase deploy"}],"archives":[],"lastActivity":"2026-12-17","today":"2026-12-17","renderedAt":"2026-12-17T01:44:23.070Z","staleDays":0,"projection":{"buildMinutes":1,"waitingDays":3,"openWaiting":3,"projectedDate":"2026-12-20","rangeEndDate":null,"daysLostWaiting":0,"samples":4},"journey":{"steps":[{"name":"runs-for-real","plain":"Makes sure what works in our tests also works on the real platform and in a real browser.","status":"passed","target":"","completedAt":"2026-12-17T01:44Z","strikes":0,"weight":8,"jobsDone":8,"jobsTotal":8,"planned":true,"doneFrac":1}],"missionTarget":"","missionStart":"2026-11-19"},"yourMove":[{"action":"Merge pull request #31 (phase 1) so the next phase starts from main","sinceDays":0,"unblocksCount":0,"unblocksPlain":[],"blocksEverything":false},{"action":"Add the Anthropic API key as a session secret so AI map quality can be measured","sinceDays":0,"unblocksCount":0,"unblocksPlain":[],"blocksEverything":false},{"action":"Grant Cloudflare access and approve creating the database, storage, queues and site","sinceDays":0,"unblocksCount":0,"unblocksPlain":[],"blocksEverything":false}],"metrics":{"computedAt":"2026-12-17T01:44:23.071Z","eventCount":34,"firstPassGateRate":1,"gatesSeen":1,"reworkRatio":0,"tasksDone":8,"reworkTasks":0,"avgCycleMinutes":{"S":0.6,"M":1.5},"mapFreshness":null,"stateWrites":0,"mapRenders":10,"armoryForged":0,"armoryReused":6,"armoryReuseRate":null,"relayIdleEvents":0,"relayStops":["hold"],"holds":1,"capabilityGaps":0,"dodBeforeExecution":1,"worst":["first-pass gate 100%","rework 0%","relay idles 0"],"sparkline":[1,2,3,4,5,6,7,8]}}</script>
+<script>
+(function () {
+  "use strict";
+  var data;
+  try { data = JSON.parse(document.getElementById("mission-data").textContent); }
+  catch (e) { document.getElementById("goal").textContent = "no mission data injected"; return; }
+
+  var esc = function (s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+  var humanize = function (name) { return String(name || "").replace(/[-_]/g, " "); };
+  var niceDate = function (iso) {
+    var t = Date.parse(String(iso || "").slice(0, 10));
+    if (isNaN(t)) return "";
+    return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  };
+  var plural = function (n, w) { return n + " " + w + (n === 1 ? "" : "s"); };
+  var buildTime = function (min) {
+    if (min < 60) return "about " + plural(Math.max(1, Math.round(min / 5) * 5), "minute") + " of build time";
+    return "about " + plural(Math.round(min / 60 * 2) / 2, "hour") + " of build time";
+  };
+  var missingNote = " (plain summary missing — see engine room below to catch this mission up)";
+  var plainOf = function (obj, fallbackText) {
+    return obj && obj.plain ? esc(obj.plain) : esc(fallbackText) + '<span class="quiet">' + missingNote + "</span>";
+  };
+
+  var complete = data.status === "complete";
+  if (complete) document.body.classList.add("done");
+
+  // ── header ──
+  document.getElementById("goal").textContent = data.plainGoal || humanize(data.mission);
+  var now = new Date(data.renderedAt || Date.now());
+  document.getElementById("pulse").textContent = "updated " +
+    now.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  var j = data.journey || { steps: [] };
+  var stepsDone = j.steps.filter(function (s) { return s.status === "passed"; }).length;
+  document.getElementById("headline").textContent = complete
+    ? "Finished " + niceDate(j.steps.length && j.steps[j.steps.length - 1].completedAt) + ". Everything below is yours."
+    : plural(stepsDone, "step") + " of " + j.steps.length + " finished · now on: " + humanize(data.phase);
+
+  // ── Layer 1: journey line ──
+  var totalW = j.steps.reduce(function (n, s) { return n + s.weight; }, 0) || 1;
+  var track = document.getElementById("track"), labels = document.getElementById("labels");
+  j.steps.forEach(function (s) {
+    var seg = document.createElement("div");
+    var pct = Math.max(10, (s.weight / totalW) * 100);
+    seg.style.flexBasis = pct + "%";
+    if (s.status === "passed") seg.className = "seg done-seg";
+    else if (s.name === data.phase && !complete) {
+      seg.className = "seg";
+      var frac = Math.min(0.97, s.doneFrac);
+      if (frac > 0) { var f = document.createElement("div"); f.className = "part-fill"; f.style.width = (frac * 100) + "%"; seg.appendChild(f); }
+      var node = document.createElement("div"); node.className = "node"; node.style.left = (frac * 100) + "%"; seg.appendChild(node);
+    } else if (complete) seg.className = "seg done-seg";
+    else seg.className = "seg future";
+    track.appendChild(seg);
+
+    var lab = document.createElement("div");
+    lab.className = "lab"; lab.style.flexBasis = pct + "%";
+    lab.innerHTML = esc(humanize(s.name)) +
+      (s.name === data.phase && !complete && s.plain ? '<div class="lab-sub">' + esc(s.plain) + "</div>" : "");
+    labels.appendChild(lab);
+  });
+  // finish line label
+  var flag = document.createElement("div");
+  flag.id = "finish-flag";
+  flag.innerHTML = "<span>started " + esc(niceDate(j.missionStart)) + "</span><span>🏁 " +
+    esc(data.plainGoal ? "the finish line" : humanize(data.mission)) +
+    (j.missionTarget ? " · target " + esc(niceDate(j.missionTarget)) : "") + "</span>";
+  document.getElementById("journey").insertBefore(flag, document.getElementById("labels"));
+
+  // time band: today, projection, behind/ahead
+  var tb = document.getElementById("timeband");
+  var proj = data.projection || {};
+  if (complete) {
+    tb.innerHTML = "Delivered in full. " + (j.missionTarget ? "Target was " + esc(niceDate(j.missionTarget)) + "." : "");
+  } else {
+    var parts = ["today is <b>" + niceDate(data.today) + "</b>",
+      "projected finish <b>" + niceDate(proj.projectedDate) +
+      (proj.rangeEndDate ? "–" + niceDate(proj.rangeEndDate) : "") + "</b> (estimate)"];
+    parts.push(buildTime(proj.buildMinutes || 0) + " left" +
+      (proj.openWaiting ? ", plus about " + plural(Math.max(1, Math.round(proj.waitingDays)), "day") + " waiting on you" : ""));
+    if (proj.daysLostWaiting > 0) parts.push(plural(proj.daysLostWaiting, "day") + " lost waiting so far");
+    if (j.missionTarget && proj.projectedDate > j.missionTarget) {
+      var behindDays = Math.round((Date.parse(proj.projectedDate) - Date.parse(j.missionTarget)) / 86400000);
+      parts.push('<span class="behind">running ' + plural(behindDays, "day") + " behind the target</span>");
+    }
+    tb.innerHTML = parts.join(" · ");
+  }
+
+  // ── Layer 2: Your move ──
+  var mv = data.yourMove || [];
+  if (mv.length && !complete) {
+    document.getElementById("your-move").style.display = "block";
+    document.getElementById("mv-items").innerHTML = mv.map(function (m) {
+      var line = "<b>" + esc(m.action) + "</b>";
+      if (m.sinceDays != null && m.sinceDays > 0) line += " — waiting on you for " + plural(m.sinceDays, "day") + ".";
+      else line += " — waiting on you.";
+      if (m.unblocksCount > 0) {
+        line += " Doing this unblocks " + plural(m.unblocksCount, "job") +
+          (m.blocksEverything ? "; everything else is paused behind this." : ".");
+      }
+      return '<div class="mv">' + line + "</div>";
+    }).join("");
+  } else if (!complete) {
+    var ac = document.getElementById("all-clear");
+    ac.style.display = "block";
+    ac.textContent = "Nothing needed from you — the crew is building.";
+  }
+
+  // ── Layer 3: story cards / delivery summary ──
+  var story = document.getElementById("story");
+  function engineForStep(s) {
+    var lines = ["step id: " + s.name, "status: " + s.status,
+      s.target ? "target: " + s.target : "", s.completedAt ? "completed: " + s.completedAt : "",
+      s.strikes ? "gate strikes: " + s.strikes + "/3" : ""].filter(Boolean);
+    var ph = (data.phases || []).find(function (p) { return p.name === s.name; }) || {};
+    (ph.criteria || []).forEach(function (c) {
+      lines.push((c.done ? "[x] " : "[ ] ") + c.text + (c.evidence ? "  — evidence: " + c.evidence : ""));
+    });
+    (ph.harness || []).forEach(function (h) { lines.push(h); });
+    if (s.name === data.phase) {
+      (data.tasks || []).forEach(function (t) {
+        lines.push(t.id + " · " + t.title + " · " + t.status + " · " + t.agent + " · " + t.size +
+          " · deps " + (t.deps || "—") + " · AC: " + t.ac);
+      });
+    } else {
+      (data.completedTasks || []).filter(function (t) { return t.phase === s.name; }).forEach(function (t) {
+        lines.push(t.id + " · " + t.title + " · done " + t.completedAt);
+      });
+    }
+    return lines.join("\n");
+  }
+
+  function storySentence(s) {
+    if (s.status === "passed") {
+      var d = "Finished " + niceDate(s.completedAt) + ".";
+      if (s.target) {
+        var delta = Math.round((Date.parse(String(s.completedAt).slice(0, 10)) - Date.parse(s.target)) / 86400000);
+        if (!isNaN(delta) && delta !== 0) d += " " + Math.abs(delta) + (delta > 0 ? " days past" : " days before") + " its target.";
+      }
+      return d;
+    }
+    if (s.name === data.phase) {
+      var bits = [plural(s.jobsDone, "job") + " of " + s.jobsTotal + " done"];
+      var open = (data.remaining || {}).open || 0;
+      if (open) bits.push(buildTime(open * 18) + " left in this step");
+      bits.push("then one checkpoint before the next step");
+      return bits.join(", ") + ".";
+    }
+    return s.planned ? "Not started." : "Not started — about " + plural(s.jobsTotal, "job") + " expected once it is planned.";
+  }
+
+  function healthLines(s) {
+    var out = [];
+    if (s.status !== "passed" && s.target && data.today > s.target) {
+      out.push(Math.round((Date.parse(data.today) - Date.parse(s.target)) / 86400000) + " days past target.");
+    }
+    if (s.strikes === 1) out.push("Failed its check once.");
+    if (s.strikes >= 2) out.push("Failed its check twice — one more and it stops for review.");
+    return out;
+  }
+
+  if (complete) {
+    var dv = document.createElement("div");
+    dv.id = "delivery";
+    var fin = (data.dod && data.dod.items || []).map(function (i) {
+      return "<div>" + plainOf(i, i.text) + "</div>";
+    }).join("");
+    var outs = (data.delivery || []).map(function (o) {
+      var href = /^https?:/.test(o.target) ? o.target : "../" + o.target;
+      return '<div class="out"><a href="' + esc(href) + '">' + esc(o.label) + "</a> — " + esc(o.plain) + "</div>";
+    }).join("") || '<div class="quiet">Output links were not recorded for this mission — the full file list is in the engine room.</div>';
+    var recap = j.steps.map(function (s) {
+      return "<div>" + esc(humanize(s.name)) + " — finished " + esc(niceDate(s.completedAt)) + "</div>";
+    }).join("");
+    dv.innerHTML =
+      "<h2>The finish line — every promise, checked</h2><div class=\"fin\">" + fin + "</div>" +
+      "<h2>What you now own</h2>" + outs +
+      "<h2>How it went</h2><div class=\"quiet\">" + recap + "</div>" +
+      '<div id="done-mark">■ Done</div>';
+    story.appendChild(dv);
+  }
+
+  j.steps.forEach(function (s, idx) {
+    var card = document.createElement("div");
+    card.className = "card" + (s.status === "passed" ? " done-card" : "");
+    card.setAttribute("tabindex", "0");
+    card.dataset.eng = "step-" + idx;
+    var health = complete ? [] : healthLines(s);
+    card.innerHTML =
+      "<h3>" + esc(humanize(s.name)) + "</h3>" +
+      "<p>" + (s.plain ? esc(s.plain) : plainOf(s, "(" + humanize(s.name) + ")")) + "</p>" +
+      '<p class="quiet">' + esc(storySentence(s)) + "</p>" +
+      (health.length ? '<p class="health">' + esc(health.join(" ")) + "</p>" : "") +
+      '<button class="eng-toggle">engine room</button><div class="engine">' + esc(engineForStep(s)) + "</div>";
+    story.appendChild(card);
+  });
+
+  // mission-level engine room: everything else v1 showed
+  var stale = !complete && data.staleDays >= 14;
+  if (stale) {
+    var sHint = document.createElement("p");
+    sHint.className = "health";
+    sHint.style.maxWidth = "760px";
+    sHint.textContent = "Hasn't moved in " + data.staleDays + " days — one click below catches it up.";
+    story.insertBefore(sHint, story.firstChild);
+  }
+  var me = [];
+  me.push("catch-up command: /shipwright-forge:pickup");
+  me.push("mission: " + data.mission + " · classes: " + data.classes + " · release: " + data.release + " · baton: " + data.baton);
+  me.push("finish-line detail (verify methods):");
+  (data.dod.items || []).forEach(function (i) { me.push((i.done ? "[x] " : "[ ] ") + i.text); });
+  me.push("metrics: " + ((data.metrics && data.metrics.worst) || []).join(" · "));
+  me.push("relay log (latest):");
+  (data.relayLog || []).slice(-10).forEach(function (l) { me.push("  " + l); });
+  if ((data.archives || []).length) me.push("checkpoint snapshots: " + data.archives.map(function (a) { return a.label; }).join(", "));
+  if ((data.humanLane || []).length) {
+    me.push("waiting-lane detail:");
+    data.humanLane.forEach(function (h) { me.push("  " + h.id + " · " + h.ask + " · " + h.status + " · since " + h.since + " · follow-up " + h.followup); });
+  }
+  document.getElementById("mission-engine").textContent = me.join("\n");
+
+  // ── engine-room toggles, session memory, keyboard, scroll restore ──
+  function wireToggle(container, key) {
+    var btn = container.querySelector(".eng-toggle");
+    if (!btn) return;
+    if (sessionStorage.getItem("eng:" + key) === "1") container.classList.add("open");
+    btn.addEventListener("click", function () {
+      container.classList.toggle("open");
+      sessionStorage.setItem("eng:" + key, container.classList.contains("open") ? "1" : "0");
+    });
+  }
+  document.querySelectorAll("#story .card").forEach(function (c, i) { wireToggle(c, "card" + i); });
+  wireToggle(document.getElementById("mission-room"), "mission");
+
+  var kIdx = 0;
+  document.addEventListener("keydown", function (ev) {
+    var cards = document.querySelectorAll("#story .card");
+    if (ev.key === "e") {
+      var anyClosed = [...document.querySelectorAll(".card, #mission-room")].some(function (c) { return !c.classList.contains("open"); });
+      document.querySelectorAll("#story .card, #mission-room").forEach(function (c) { c.classList.toggle("open", anyClosed); });
+    }
+    if (ev.key === "j" && cards.length) { kIdx = Math.min(kIdx + 1, cards.length - 1); cards[kIdx].focus(); cards[kIdx].scrollIntoView({ block: "nearest" }); }
+    if (ev.key === "k" && cards.length) { kIdx = Math.max(kIdx - 1, 0); cards[kIdx].focus(); cards[kIdx].scrollIntoView({ block: "nearest" }); }
+  });
+
+  // live-view scroll restoration across the 20s meta refresh
+  var saved = sessionStorage.getItem("map-scroll");
+  if (saved) window.scrollTo(0, +saved);
+  window.addEventListener("scroll", function () { sessionStorage.setItem("map-scroll", String(window.scrollY)); });
+})();
+</script>
+</body>
+</html>

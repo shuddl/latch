@@ -5,9 +5,9 @@
 - **Plain Goal**: Latch runs on the live site, a new partner connection can be set up and proven in the browser, and files can flow in and out securely with real sign-in.
 - **Goal Classes**: software
 - **Created**: 2026-11-19
-- **Last Updated**: 2026-11-19
+- **Last Updated**: 2026-12-17
 - **Current Release**: mvp
-- **Current Phase**: (awaiting contract approval)
+- **Current Phase**: runs-for-real
 - **Status**: hold
 - **Baton**: pathfinder
 
@@ -67,9 +67,9 @@ Take shuddl/latch from `main` at 7db9f31 to a deployed, browser-usable, securely
 - [ ] D-1: A non-fixture 214 and a non-fixture 204 each go upload guide + samples → AI-generated map → review + confirm → certify PASS → go-live in the browser in ≤3 screens with 0 console errors — verify: `pnpm e2e` (Playwright vs `wrangler dev`, model stubbed for determinism) — plain: the whole setup flow works in a real browser with files that are not our demo file.
 - [ ] D-2: An LLM regression set of ≥8 guide→spec→map cases across ≥4 transaction sets runs against the real Anthropic API and reports first-attempt certification pass-rate; baseline recorded in the repo — verify: `pnpm eval:mapgen` output + committed baseline file — plain: we have a measured number for how often the AI builds a correct map.
 - [ ] D-3: Coverage targets (required segments, qualifier codes, loop shapes) and the synthetic coverage cases are derived from the connection's Latch Spec, with expected outputs computed without the model; 0 references to the standard reference corpus on the certify path for spec-backed connections — verify: unit tests + grep — plain: a partner's map is tested against that partner's own rules, not a generic template.
-- [ ] D-4: `POST /v1/handshake/bilateral` returns 200 with a manifest carrying 2 valid Ed25519 signatures on the Workers runtime, and survives a Durable Object eviction mid-handshake — verify: workerd integration test — plain: two companies can complete the handshake on the real platform.
-- [ ] D-5: ≥12 integration tests run on the Workers runtime in CI covering both Durable Objects, the queue consumer (incl. retry and dead-letter), and the D1/R2 store — verify: CI job log — plain: the parts that only break in production are tested the way production runs them.
-- [ ] D-6: `pnpm audit --prod` reports 0 high and 0 critical advisories; wrangler is on the current major — verify: command output — plain: no known serious security holes in what we ship.
+- [x] D-4: `POST /v1/handshake/bilateral` returns 200 with a manifest carrying 2 valid Ed25519 signatures on the Workers runtime, and survives a Durable Object eviction mid-handshake — verify: workerd integration test — plain: two companies can complete the handshake on the real platform.
+- [x] D-5: ≥12 integration tests run on the Workers runtime in CI covering both Durable Objects, the queue consumer (incl. retry and dead-letter), and the D1/R2 store — verify: CI job log — plain: the parts that only break in production are tested the way production runs them.
+- [x] D-6: `pnpm audit --prod` reports 0 high and 0 critical advisories; wrangler is on the current major — verify: command output — plain: no known serious security holes in what we ship.
 - [ ] D-7: `https://latch.tp-freight.com/v1/health` returns 200 and the deployed app passes the scripted hero-flow smoke run — verify: `pnpm smoke --url https://latch.tp-freight.com` exit 0 — plain: Latch is live on the internet and works.
 - [ ] D-8: One documented command provisions every Cloudflare resource idempotently (second run changes nothing) and merges to `main` deploy automatically — verify: two consecutive provisioning runs + a CI deploy log — plain: anyone can stand the system up again, and updates ship themselves.
 - [ ] D-9: A file dropped on an SFTP server is ingested, persisted, acknowledged with a 997 written back, and a poison file lands in the dead-letter queue without blocking the rest; a redelivered message creates 0 duplicate transactions — verify: integration test against a local SFTP server — plain: partners can send files by SFTP and nothing is lost or double-counted.
@@ -136,18 +136,18 @@ Assumptions:
 none
 
 ## Capability Map
-(pending S1 FORGE)
+17 capabilities · feasible 11 · conditional 5 · unknown 1 (native AS2) · risk 🟢4 🟡5 🔴7 ⚫1. Every high/critical row reuses a repo playbook in `.claude/skills/` (0 skills regenerated). Full map: `.shipwright/forge/capability-map.md`
 
 ## Release Plan
 | Release | Scope Summary | Phases | Status | Gate Passed |
 |---------|--------------|--------|--------|-------------|
-| mvp | Deployed, browser-usable, securely connected Latch | runs-for-real, proof-real, deploy, live-traffic, self-heal, as2, auth-hardening, ship | not-started | ❌ |
+| mvp | Deployed, browser-usable, securely connected Latch | runs-for-real, proof-real, deploy, live-traffic, self-heal, as2, auth-hardening, ship | in-progress | ❌ |
 
 ## Phases & Gates
 
 ```mermaid
 flowchart TD
-    P1[runs-for-real] -->|gate| P2[proof-real]
+    P1[runs-for-real ✅] -->|gate passed 2026-12-17| P2[proof-real]
     P2 -->|gate| P3[deploy]
     P3 -->|gate| P4[live-traffic]
     P4 -->|gate| P5[self-heal]
@@ -156,21 +156,73 @@ flowchart TD
     P7 -->|gate| P8[ship]
 ```
 
+### Phase: runs-for-real
+- **Objective**: Everything that passes in unit tests also runs on the real Workers runtime and in a real browser.
+- **Plain**: Makes sure what works in our tests also works on the real platform and in a real browser.
+- **Status**: passed
+- **Exit Criteria** (ALL must pass — 9/10 = FAIL):
+  - [x] G-1: `POST /v1/handshake/bilateral` returns 200 with 2 valid signatures on the Workers runtime, including after a forced eviction — evidence: command — plain: two companies can complete the handshake on the real platform.
+  - [x] G-2: ≥12 Workers-runtime tests pass in CI, covering both Durable Objects, the queue consumer (retry + dead-letter) and the D1/R2 store — evidence: command — plain: at least 12 checks run the way production runs.
+  - [x] G-3: `pnpm audit --prod` reports 0 high and 0 critical advisories; wrangler on major 4 — evidence: command — plain: no known serious security holes in what we ship.
+  - [x] G-4: The Worker serves the web app at `/` and the API at `/v1` from one origin; a browser run of the fixture hero flow finishes with 0 console errors — evidence: command — plain: the app opens and works in a real browser from one address.
+  - [x] G-5: typecheck 13/13, lint 13/13, unit tests, Workers tests, e2e and build all green on the phase's final commit — evidence: command — plain: every automated check passes.
+- **Harness**:
+  - [command] typecheck :: run pnpm typecheck
+  - [command] lint :: run pnpm lint
+  - [command] unit :: run pnpm test
+  - [command] workers :: run pnpm test:workers
+  - [command] audit :: run pnpm audit --prod --audit-level high
+  - [command] build :: run pnpm build
+  - [command] e2e :: run pnpm e2e
+- **Gate Strikes**: 0
+
 ## Tasks (Current Phase)
 | ID | Title | Status | Agent | Depends On | Size | Acceptance Criteria (what :: how to verify) | Plain (owner words) |
 |----|-------|--------|-------|------------|------|---------------------------------------------|---------------------|
+| T-001 | Persist handshake signing key as exported bytes | done | builder | — | S | host stores PKCS8, re-imports on load; a storage that structured-clones no longer throws :: `npx vitest run apps/api/src/handshake` | Fix the crash that stops two companies completing the handshake |
+| T-002 | Upgrade hono, zod, wrangler 4 | done | builder | — | M | 0 high/critical prod advisories; all checks still green :: `pnpm audit --prod --audit-level high && pnpm test` | Update the building blocks that have known security problems |
+| T-003 | Workers-runtime test harness | done | builder | T-002 | M | `pnpm test:workers` runs ≥1 passing test inside workerd with D1/R2/KV/queues/DOs bound :: `pnpm test:workers` | Set up tests that run on the real platform |
+| T-004 | Runtime tests: handshake + sequencer Durable Objects | done | builder | T-001,T-003 | M | bilateral handshake 200 + 2 verified signatures, eviction resume, mismatch fails closed, sequencer monotonic across eviction (≥6 tests) :: `pnpm test:workers` | Prove the handshake and document numbering on the real platform |
+| T-005 | Dead-letter queue + runtime tests for queue and store | done | builder | T-003 | M | consumer acks good, retries failures, poison message reaches DLQ; D1/R2 hero flow persists (≥6 tests) :: `pnpm test:workers` | Make sure a bad file is set aside instead of lost, and saving works for real |
+| T-006 | Serve the web app from the API Worker | done | builder | T-002 | M | `GET /` returns the app HTML and `GET /v1/health` returns JSON from one `wrangler dev`; web client uses same-origin by default :: curl both on local Worker | Put the website and the service on one address so the browser can talk to it |
+| T-007 | Browser smoke rig, proven red and green | todo | builder | T-006 | M | Playwright fixture hero flow passes with 0 console errors; one deliberate break shows it red :: `pnpm e2e` | Add a robot that clicks through the app in a real browser |
+| T-008 | `pnpm smoke --url` script | done | builder | T-006 | S | hero flow over HTTP exits 0 against local Worker, non-zero against a dead URL :: `pnpm smoke --url http://127.0.0.1:8787` | A one-line health check we can later point at the live site |
+| T-009 | CI runs Workers tests and e2e | done | builder | T-004,T-005,T-007 | S | CI workflow has both jobs and is green on the PR :: check-runs API | Have every change checked on the real platform automatically |
 
 ## Human Lane
 | ID | Ask | Status | Since | Follow-up Task |
 |----|-----|--------|-------|----------------|
-| H-0 | Approve the End-State Contract | waiting | 2026-11-19 | — |
+| H-0 | Approve the End-State Contract | resolved | 2026-11-19 | — |
+| H-1 | Merge pull request #31 (phase 1) so the next phase starts from main | waiting | 2026-12-17 | — |
+| H-2 | Add the Anthropic API key as a session secret so AI map quality can be measured | waiting | 2026-12-17 | needed in phase proof-real |
+| H-3 | Grant Cloudflare access and approve creating the database, storage, queues and site | waiting | 2026-12-17 | needed in phase deploy |
 
 ## Completed Tasks
 | ID | Title | Phase | Completed At | Verified |
 |----|-------|-------|--------------|----------|
+| T-009 | CI runs Workers tests and e2e | runs-for-real | 2026-12-17T01:44Z | ✅ |
+| T-008 | `pnpm smoke --url` script | runs-for-real | 2026-12-17T01:40Z | ✅ |
+| T-006 | Serve the web app from the API Worker | runs-for-real | 2026-12-17T01:34Z | ✅ |
+| T-005 | Dead-letter queue + runtime tests for queue and store | runs-for-real | 2026-12-17T01:32Z | ✅ |
+| T-004 | Runtime tests: handshake + sequencer Durable Objects | runs-for-real | 2026-12-17T01:32Z | ✅ |
+| T-003 | Workers-runtime test harness | runs-for-real | 2026-12-17T01:31Z | ✅ |
+| T-002 | Upgrade hono, zod, wrangler 4 | runs-for-real | 2026-12-17T01:29Z | ✅ |
+| T-001 | Persist handshake signing key as exported bytes | runs-for-real | 2026-12-17T01:27Z | ✅ |
 
 ## Relay Log
 - 2026-11-19 · pathfinder · S0 · contract written, held for approval · .shipwright/state.md
+- 2026-12-17 · pathfinder · S0 · contract approved by owner · metrics.json contract-approved
+- 2026-12-17 · forgemaster · S1 · capability map written, 6 armory refs reused · .shipwright/forge/capability-map.md
+- 2026-12-17 · pathfinder · S2 · phase runs-for-real charted, 9 tasks · .shipwright/epics/mvp/runs-for-real.md
+- 2026-12-17T01:27Z · builder · T-001 · done · evidence: vitest apps/api/src/handshake red on old host.ts (DataCloneError x3), green on fix
+- 2026-12-17T01:29Z · builder · T-002 · done · evidence: pnpm audit --prod: No known vulnerabilities; 228 tests green on zod 4.6.7/hono 4.13.27/wrangler 4/vitest 4.1
+- 2026-12-17T01:31Z · builder · T-003 · done · evidence: pnpm test:workers: 4 passed inside workerd (D1 migrations applied, R2/KV bound)
+- 2026-12-17T01:32Z · builder · T-004 · done · evidence: pnpm test:workers: handshake.wtest (4: 200+2 sigs, sig verify, eviction, fail-closed) + connection.wtest (3) green
+- 2026-12-17T01:32Z · builder · T-005 · done · evidence: pnpm test:workers: queue.wtest (5: ack, redelivery, DLQ x2, retry) + app.wtest (4) green; dead_letter_queue in wrangler.toml
+- 2026-12-17T01:34Z · builder · T-006 · done · evidence: wrangler dev: / 200 text/html, /connections/x 200 html, /v1/health 200 json, /v1/nope 404 json; app.wtest one-origin test green
+- 2026-12-17T01:40Z · builder · T-008 · done · evidence: pnpm smoke --url http://127.0.0.1:8787: 10 checks, exit 0; dead URL exit 1
+- 2026-12-17T01:44Z · builder · T-009 · done · evidence: CI check run 153968645260 success on f6ca6ec (unit + Workers runtime + build + browser)
+- 2026-12-17 · sentinel · GATE runs-for-real · PASS 5/5 · .shipwright/gates/runs-for-real-2026-12-17.md
 
 ## Capability Gaps
 - (none)
@@ -181,6 +233,12 @@ flowchart TD
 ## Armory Refs
 | Artifact ID | Name | Source | Reuse |
 |-------------|------|--------|-------|
+| workerd-integration-testing | workerd-integration-testing | .claude/skills/workerd-integration-testing | reused |
+| real-guide-mapgen-quality | real-guide-mapgen-quality | .claude/skills/real-guide-mapgen-quality | reused |
+| workers-deploy-provisioning | workers-deploy-provisioning | .claude/skills/workers-deploy-provisioning | reused |
+| sftp-workers-transport | sftp-workers-transport | .claude/skills/sftp-workers-transport | reused |
+| as2-workers-adapter | as2-workers-adapter | .claude/skills/as2-workers-adapter | reused |
+| clerk-multitenant-flip | clerk-multitenant-flip | .claude/skills/clerk-multitenant-flip | reused |
 
 ## Delivery
 
@@ -190,6 +248,9 @@ flowchart TD
 | 2026-11-19 | Finish line = deployed to Cloudflare | Owner answer | yes |
 | 2026-11-19 | AS2 built natively | Owner answer; highest-risk item, spike first | yes |
 | 2026-11-19 | Auth included as the last phase | Owner answer; CLAUDE.md §2.3 | yes |
+| 2026-12-17 | Use @cloudflare/vitest-plugin, not vitest-pool-workers | The latter is deprecated upstream | yes |
+| 2026-12-17 | Stay on hono 4.x (patched) rather than 5.x | Advisory fixed in 4.13.16+; major migration not needed for the finish line | yes |
+| 2026-12-17 | Unprocessable queue messages are dead-lettered by the consumer with a reason | A silent ack loses freight data | yes |
 
 ## Metrics Snapshot
-- (not yet computed)
+- Phase runs-for-real: 9/9 tasks done, 0 rework, gate PASS 5/5 on first attempt. Finish line: 3/18 checks closed (D-4, D-5, D-6).

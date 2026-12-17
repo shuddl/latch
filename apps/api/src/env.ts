@@ -6,9 +6,13 @@ export interface Env {
   LATCH_R2: R2Bucket;
   TXN_INGEST: Queue;
   TXN_EGRESS: Queue;
+  /** Inbound messages that can never be processed, with the reason (see queue.ts). */
+  TXN_DLQ: Queue;
   RECERT: Queue;
   CONNECTION_DO: DurableObjectNamespace;
   HANDSHAKE_DO: DurableObjectNamespace;
+  /** The built web app (apps/web/dist), served for every non-API path. */
+  ASSETS: Fetcher;
   LATCH_DEV_DEFAULT_ORG?: string;
   // Per-tenant rate limit (requests per 60s window); falls back to the default when unset/invalid.
   LATCH_RATE_LIMIT?: string;

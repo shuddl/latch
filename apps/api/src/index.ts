@@ -5,7 +5,7 @@
 import { createApp } from './app';
 import { D1R2Store } from './store/d1r2';
 import { KvRateLimiter } from './ratelimit';
-import { ingestInbound } from './ingest';
+import { handleIngestBatch } from './queue';
 import { createAnthropicClient } from '@latch/shared';
 import { HandshakeHost } from './handshake/host';
 import { engineFactoryForDO, handleHostRequest } from './handshake/do-runtime';
@@ -27,39 +27,13 @@ const app = createApp(
   (env) => new KvRateLimiter(env.LATCH_KV),
 );
 
-interface InboundMessage {
-  tenantId: string;
-  connectionId: string;
-  raw: string;
-}
-
 export default {
   fetch: app.fetch,
 
-  // txn-ingest consumer: the connectivity adapters (SFTP/AS2) archive raw inbound to
-  // R2 and enqueue; here we transform via the pinned map and persist (docs/04).
-  async queue(batch: MessageBatch<InboundMessage>, env: Env): Promise<void> {
-    const store = new D1R2Store(env.LATCH_DB, env.LATCH_R2, env.LATCH_KV);
-    for (const msg of batch.messages) {
-      try {
-        const { tenantId, connectionId, raw } = msg.body;
-        const connection = await store.getConnection(tenantId, connectionId);
-        if (!connection?.activeMapId) {
-          msg.ack(); // nothing we can do; don't retry forever
-          continue;
-        }
-        const artifact = await store.getMapArtifact(tenantId, connection.activeMapId);
-        if (!artifact) {
-          msg.ack();
-          continue;
-        }
-        await ingestInbound(store, tenantId, connection, connection.activeMapId, artifact, raw);
-        msg.ack();
-      } catch (err) {
-        console.error(JSON.stringify({ msg: 'queue processing failed', id: msg.id, error: String(err) }));
-        msg.retry();
-      }
-    }
+  // txn-ingest consumer: transform via the pinned map and persist (see queue.ts for the
+  // ack / retry / dead-letter rules).
+  async queue(batch: MessageBatch<unknown>, env: Env): Promise<void> {
+    await handleIngestBatch(batch, env, new D1R2Store(env.LATCH_DB, env.LATCH_R2, env.LATCH_KV));
   },
 };
 

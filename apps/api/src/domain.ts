@@ -36,7 +36,7 @@ function withinByteLimit(s: string, maxBytes: number): boolean {
 }
 
 /** A non-empty EDI/text string bounded to `maxBytes`, with a plain-English overflow message. */
-export const boundedText = (maxBytes: number, label: string): z.ZodString | z.ZodEffects<z.ZodString, string, string> =>
+export const boundedText = (maxBytes: number, label: string): z.ZodString =>
   z
     .string()
     .min(1)
