@@ -484,3 +484,4 @@ FodyWeavers.xsd
 # Playwright output
 test-results/
 playwright-report/
+.shipwright/metrics.json
