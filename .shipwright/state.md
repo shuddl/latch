@@ -7,9 +7,9 @@
 - **Created**: 2026-11-19
 - **Last Updated**: 2026-12-17
 - **Current Release**: mvp
-- **Current Phase**: runs-for-real
-- **Status**: hold
-- **Baton**: pathfinder
+- **Current Phase**: proof-real
+- **Status**: in-progress
+- **Baton**: builder
 
 Status values: in-progress | gate-check | hold | blocked | passed | complete
 Baton values: none | pathfinder | forgemaster | builder | operator | sentinel
@@ -147,7 +147,7 @@ none
 
 ```mermaid
 flowchart TD
-    P1[runs-for-real ✅] -->|gate passed 2026-12-17| P2[proof-real]
+    P1[runs-for-real ✅] -->|gate passed 2026-12-17| P2[proof-real ▶]
     P2 -->|gate| P3[deploy]
     P3 -->|gate| P4[live-traffic]
     P4 -->|gate| P5[self-heal]
@@ -176,30 +176,59 @@ flowchart TD
   - [command] e2e :: run pnpm e2e
 - **Gate Strikes**: 0
 
+### Phase: proof-real
+- **Objective**: A partner's own guide and files produce a generated map that is reviewed, confirmed and certified against that partner's rules, in the browser.
+- **Plain**: Lets you bring a real partner's guide and files, check what Latch read, and get a proof that is about that partner, not a template.
+- **Status**: in-progress
+- **Exit Criteria** (ALL must pass — 9/10 = FAIL):
+  - [ ] G-1: A non-fixture 214 and a non-fixture 204 each go guide + samples → generated map → review and confirm → certify PASS → go-live in a browser, ≤3 screens, 0 console errors — evidence: command — plain: the whole setup works in a real browser with files that are not our demo file.
+  - [ ] G-2: For a connection with a spec, 100% of coverage targets and synthetic cases come from the spec and samples; 0 reference-corpus records on its certify path — evidence: command — plain: a partner's map is tested against that partner's own rules.
+  - [ ] G-3: A map that mis-reads a qualifier the spec names is failed by the spec-driven corpus (≥3 broken-map tests) — evidence: command — plain: the new proof still catches wrong maps.
+  - [ ] G-4: `pnpm eval:mapgen` runs ≥8 cases over ≥4 document types and reports first-attempt pass-rate; a baseline from the real Anthropic API is committed — evidence: command — plain: we have a measured number for how often the AI gets a map right.
+  - [ ] G-5: A PDF guide ≤5MB uploads, is stored, and is sent to the model as a document; an oversized or non-PDF file is refused with a plain message (≥4 tests) — evidence: command — plain: you can drop the partner's PDF guide straight in.
+- **Harness**:
+  - [command] typecheck :: run pnpm typecheck
+  - [command] lint :: run pnpm lint
+  - [command] unit :: run pnpm test
+  - [command] workers :: run pnpm test:workers
+  - [command] audit :: run pnpm audit --prod --audit-level high
+  - [command] build :: run pnpm build
+  - [command] e2e :: run pnpm e2e
+  - [command] eval :: run pnpm eval:mapgen --check
+- **Gate Strikes**: 0
+
 ## Tasks (Current Phase)
 | ID | Title | Status | Agent | Depends On | Size | Acceptance Criteria (what :: how to verify) | Plain (owner words) |
 |----|-------|--------|-------|------------|------|---------------------------------------------|---------------------|
-| T-001 | Persist handshake signing key as exported bytes | done | builder | — | S | host stores PKCS8, re-imports on load; a storage that structured-clones no longer throws :: `npx vitest run apps/api/src/handshake` | Fix the crash that stops two companies completing the handshake |
-| T-002 | Upgrade hono, zod, wrangler 4 | done | builder | — | M | 0 high/critical prod advisories; all checks still green :: `pnpm audit --prod --audit-level high && pnpm test` | Update the building blocks that have known security problems |
-| T-003 | Workers-runtime test harness | done | builder | T-002 | M | `pnpm test:workers` runs ≥1 passing test inside workerd with D1/R2/KV/queues/DOs bound :: `pnpm test:workers` | Set up tests that run on the real platform |
-| T-004 | Runtime tests: handshake + sequencer Durable Objects | done | builder | T-001,T-003 | M | bilateral handshake 200 + 2 verified signatures, eviction resume, mismatch fails closed, sequencer monotonic across eviction (≥6 tests) :: `pnpm test:workers` | Prove the handshake and document numbering on the real platform |
-| T-005 | Dead-letter queue + runtime tests for queue and store | done | builder | T-003 | M | consumer acks good, retries failures, poison message reaches DLQ; D1/R2 hero flow persists (≥6 tests) :: `pnpm test:workers` | Make sure a bad file is set aside instead of lost, and saving works for real |
-| T-006 | Serve the web app from the API Worker | done | builder | T-002 | M | `GET /` returns the app HTML and `GET /v1/health` returns JSON from one `wrangler dev`; web client uses same-origin by default :: curl both on local Worker | Put the website and the service on one address so the browser can talk to it |
-| T-007 | Browser smoke rig, proven red and green | todo | builder | T-006 | M | Playwright fixture hero flow passes with 0 console errors; one deliberate break shows it red :: `pnpm e2e` | Add a robot that clicks through the app in a real browser |
-| T-008 | `pnpm smoke --url` script | done | builder | T-006 | S | hero flow over HTTP exits 0 against local Worker, non-zero against a dead URL :: `pnpm smoke --url http://127.0.0.1:8787` | A one-line health check we can later point at the live site |
-| T-009 | CI runs Workers tests and e2e | done | builder | T-004,T-005,T-007 | S | CI workflow has both jobs and is green on the PR :: check-runs API | Have every change checked on the real platform automatically |
+| T-010 | Persist the Latch Spec per connection | done | builder | — | M | generate-map stores the spec; `GET /v1/connections/:id/spec` returns it; both stores + contract test :: `pnpm test` | Remember what Latch learned from the partner's guide |
+| T-011 | Coverage targets from the spec | done | builder | T-010 | M | required segments, qualifier codes and loop shapes computed from spec + samples, no model :: unit tests in packages/verify | Work out what must be tested from the partner's own rules |
+| T-012 | Synthetic coverage cases from the samples | done | builder | T-011 | M | one valid case per unexercised qualifier code and loop shape, plus sample-derived malformed cases, all parse/reject as intended :: unit tests | Build extra test files automatically from the partner's real ones |
+| T-013 | Certify and self-heal use the spec-backed corpus | done | builder | T-012 | M | spec-backed connection has 0 reference records; ≥3 broken-map tests fail; unit + Workers tests green :: `pnpm test && pnpm test:workers` | Prove each map against that partner's rules |
+| T-014 | Guide upload: text and PDF | todo | builder | T-010 | M | PDF ≤5MB stored in R2 and sent to the model as a document block; oversize/non-PDF refused (≥4 tests) :: `pnpm test` | Accept the partner's PDF guide |
+| T-015 | UI: guide + sample upload and map generation | todo | builder | T-014 | M | upload files, detect the document type, generate or fall back to the standard map; component tests :: `pnpm test` | Drop the guide and files in the browser |
+| T-016 | UI: review-and-confirm panel | todo | builder | T-015 | M | each sample's reading shown; confirm unlocks certification; component tests :: `pnpm test` | Check what Latch read from each file and say it is right |
+| T-017 | Browser flows: non-fixture 214 and 204 | todo | builder | T-013,T-016 | M | both flows reach Certified + Live with a stubbed model, 0 console errors :: `pnpm e2e` | A robot runs the whole setup for two kinds of document |
+| T-018 | AI regression set and runner | todo | builder | T-013 | M | ≥8 cases over ≥4 document types; `pnpm eval:mapgen` prints pass-rate; `--check` compares to baseline :: `pnpm eval:mapgen` with a stub model | Build the scorecard for how often the AI is right |
+| T-019 | Record the real AI baseline | needs-human | operator | T-018 | S | baseline file from the real Anthropic API committed :: `pnpm eval:mapgen` with the key | Measure the real AI once you add the key |
+
+Status values: todo | in-progress | done | blocked | needs-human
+Size values: S (<10 min) | M (10-30 min) | L (must be split)
 
 ## Human Lane
 | ID | Ask | Status | Since | Follow-up Task |
 |----|-----|--------|-------|----------------|
 | H-0 | Approve the End-State Contract | resolved | 2026-11-19 | — |
-| H-1 | Merge pull request #31 (phase 1) so the next phase starts from main | waiting | 2026-12-17 | — |
+| H-1 | Merge pull request #31 (phase 1) so the next phase starts from main | resolved | 2026-12-17 | — |
 | H-2 | Add the Anthropic API key as a session secret so AI map quality can be measured | waiting | 2026-12-17 | needed in phase proof-real |
 | H-3 | Grant Cloudflare access and approve creating the database, storage, queues and site | waiting | 2026-12-17 | needed in phase deploy |
 
 ## Completed Tasks
 | ID | Title | Phase | Completed At | Verified |
 |----|-------|-------|--------------|----------|
+| T-013 | Certify and self-heal use the spec-backed corpus | proof-real | 2026-12-17T02:07Z | ✅ |
+| T-012 | Synthetic coverage cases from the samples | proof-real | 2026-12-17T02:07Z | ✅ |
+| T-011 | Coverage targets from the spec | proof-real | 2026-12-17T02:07Z | ✅ |
+| T-010 | Persist the Latch Spec per connection | proof-real | 2026-12-17T02:07Z | ✅ |
 | T-009 | CI runs Workers tests and e2e | runs-for-real | 2026-12-17T01:44Z | ✅ |
 | T-008 | `pnpm smoke --url` script | runs-for-real | 2026-12-17T01:40Z | ✅ |
 | T-006 | Serve the web app from the API Worker | runs-for-real | 2026-12-17T01:34Z | ✅ |
@@ -223,6 +252,11 @@ flowchart TD
 - 2026-12-17T01:40Z · builder · T-008 · done · evidence: pnpm smoke --url http://127.0.0.1:8787: 10 checks, exit 0; dead URL exit 1
 - 2026-12-17T01:44Z · builder · T-009 · done · evidence: CI check run 153968645260 success on f6ca6ec (unit + Workers runtime + build + browser)
 - 2026-12-17 · sentinel · GATE runs-for-real · PASS 5/5 · .shipwright/gates/runs-for-real-2026-12-17.md
+- 2026-12-17 · pathfinder · S2 · PR #31 merged; phase proof-real charted, 10 tasks (1 needs the API key) · .shipwright/epics/mvp/proof-real.md
+- 2026-12-17T02:07Z · builder · T-010 · done · evidence: store contract test (memory + D1/R2) + app.test 'stores the spec and exposes it' green
+- 2026-12-17T02:07Z · builder · T-011 · done · evidence: spec-corpus.test coverageFromSpec (2 tests) green
+- 2026-12-17T02:07Z · builder · T-012 · done · evidence: spec-corpus.test buildSpecCorpus (5 tests: derived cases, deterministic, correct map passes) green
+- 2026-12-17T02:07Z · builder · T-013 · done · evidence: 3 broken-map tests fail as intended (990 decline, 214 wrong element, 204 delivery) + app.test zero reference records; 244 unit + 17 Workers green
 
 ## Capability Gaps
 - (none)

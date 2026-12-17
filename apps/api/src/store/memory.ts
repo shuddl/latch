@@ -5,6 +5,7 @@ import { newId } from '@latch/shared';
 import type { MapArtifact } from '@latch/transform';
 import type { CertificationResult } from '@latch/verify';
 import type { CanonicalRecord } from '@latch/canonical';
+import type { LatchSpec } from '@latch/spec';
 import type { Certification, Connection, DriftEvent, DriftStatus, MapRecord, Partner, SpecLibraryEntry, Transaction } from '../domain';
 import type {
   AccreteSpecData,
@@ -32,6 +33,7 @@ interface TenantData {
   connections: Map<string, Connection>;
   samples: Map<string, string[]>; // connectionId → raw EDI
   anchors: Map<string, Record<string, ConfirmedSample>>; // connectionId → sampleHash → confirmation
+  specs: Map<string, LatchSpec>; // connectionId → latest Latch Spec
   maps: Map<string, MapRecord>;
   artifacts: Map<string, MapArtifact>; // mapId → artifact
   certifications: Map<string, Certification>;
@@ -48,6 +50,7 @@ function emptyTenant(): TenantData {
     connections: new Map(),
     samples: new Map(),
     anchors: new Map(),
+    specs: new Map(),
     maps: new Map(),
     artifacts: new Map(),
     certifications: new Map(),
@@ -145,6 +148,14 @@ export class InMemoryStore implements Store {
   async putSampleAnchor(tenantId: string, connectionId: string, sampleHash: string, anchor: ConfirmedSample): Promise<void> {
     const map = this.t(tenantId).anchors;
     map.set(connectionId, { ...(map.get(connectionId) ?? {}), [sampleHash]: clone(anchor) });
+  }
+
+  async putConnectionSpec(tenantId: string, connectionId: string, spec: LatchSpec): Promise<void> {
+    this.t(tenantId).specs.set(connectionId, clone(spec));
+  }
+  async getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null> {
+    const spec = this.t(tenantId).specs.get(connectionId);
+    return spec ? clone(spec) : null;
   }
 
   async createMap(tenantId: string, data: CreateMapData): Promise<MapRecord> {

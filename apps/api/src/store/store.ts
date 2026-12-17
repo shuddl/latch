@@ -6,6 +6,7 @@
 import type { MapArtifact } from '@latch/transform';
 import type { CertificationResult } from '@latch/verify';
 import type { CanonicalRecord } from '@latch/canonical';
+import type { LatchSpec } from '@latch/spec';
 import type {
   Certification,
   Connection,
@@ -110,6 +111,11 @@ export interface Store {
   // confirmation is locked to the exact bytes that were reviewed (docs/07).
   getSampleAnchors(tenantId: string, connectionId: string): Promise<Record<string, ConfirmedSample>>;
   putSampleAnchor(tenantId: string, connectionId: string, sampleHash: string, anchor: ConfirmedSample): Promise<void>;
+
+  // The Latch Spec learned from this connection's guide + samples (latest wins). It drives
+  // what certification must cover for this partner (docs/07).
+  putConnectionSpec(tenantId: string, connectionId: string, spec: LatchSpec): Promise<void>;
+  getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null>;
 
   // Maps (record metadata + the declarative artifact blob)
   createMap(tenantId: string, data: CreateMapData): Promise<MapRecord>;

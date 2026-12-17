@@ -523,4 +523,94 @@ describe('control-plane API', () => {
       expect(res.drift.status).toBe('auto_applied');
     });
   });
+
+  // ── Certification against the partner's own rules (spec-backed corpus) ─────────
+  describe('a connection with a spec is certified against that spec', () => {
+    const PARTNER_214 = FIXTURE_214.replace('0510938', '7777001').replace('MEMPHIS*TN', 'CHICAGO*IL');
+    const SPEC = {
+      transactionSet: '214',
+      x12Version: '004010',
+      segments: [
+        { tag: 'B10', required: true, elements: [{ position: 2, name: 'PRO', usage: 'required', confidence: 1 }] },
+        { tag: 'LX', required: true, maxUse: 99, elements: [{ position: 1, name: 'Line', usage: 'required', confidence: 1 }] },
+        { tag: 'AT7', required: true, elements: [{ position: 1, name: 'Status', usage: 'required', qualifierCodes: ['X1', 'AF', 'D1'], confidence: 1 }] },
+      ],
+      loops: [{ anchor: 'LX', segments: ['AT7', 'MS1'] }],
+      deviations: [],
+      confidence: 1,
+    };
+    // Build-time AI stand-in: `rules` for the map prompt, `spec` for the ingest prompt.
+    const llm = (spec: unknown, rules: unknown = MAP_214_STATUSEVENT.rules): LlmClient => ({
+      extractJson: async ({ system }) => (system.includes('transform rules') ? rules : spec),
+    });
+
+    async function generate(hg: Harness, sample: string) {
+      const partner = await hg.json(await hg.call('/v1/partners', { method: 'POST', body: { name: 'Partner' } }));
+      const conn = await hg.json(
+        await hg.call('/v1/connections', {
+          method: 'POST',
+          body: { partnerId: partner.id, direction: 'inbound', transactionSet: '214', connectivity: { type: 'api' } },
+        }),
+      );
+      await hg.call(`/v1/connections/${conn.id}/samples`, { method: 'POST', body: { samples: [sample] } });
+      const map = await hg.json(await hg.call(`/v1/connections/${conn.id}/generate-map`, { method: 'POST', body: {} }));
+      return { conn, map };
+    }
+    async function confirmAll(hg: Harness, connId: string, mapId: string) {
+      const { samples } = await hg.json(await hg.call(`/v1/maps/${mapId}/samples`));
+      for (const s of samples) {
+        await hg.call(`/v1/connections/${connId}/samples/${s.hash}/confirm`, { method: 'POST', body: { expected: s.reading } });
+      }
+    }
+    const report = async (hg: Harness, mapId: string) => {
+      const res = await hg.call(`/v1/maps/${mapId}/certify`, { method: 'POST', body: {} });
+      const cert = await hg.json(res);
+      return { status: res.status, result: (await hg.json(await hg.call(`/v1/certifications/${cert.id}/report`))).result };
+    };
+
+    it('stores the spec and exposes it', async () => {
+      const hg = harness(() => llm(SPEC));
+      const { conn } = await generate(hg, PARTNER_214);
+      const res = await hg.call(`/v1/connections/${conn.id}/spec`);
+      expect(res.status).toBe(200);
+      expect((await hg.json(res)).loops).toEqual([{ anchor: 'LX', segments: ['AT7', 'MS1'] }]);
+      expect((await h.call(`/v1/connections/${conn.id}/spec`)).status).toBe(404); // none on a fresh store
+    });
+
+    it('certifies on the partner corpus with zero reference records', async () => {
+      const hg = harness(() => llm(SPEC));
+      const { conn, map } = await generate(hg, PARTNER_214);
+      await confirmAll(hg, conn.id, map.id);
+      const { status, result } = await report(hg, map.id);
+      expect(result.shortfalls).toEqual([]);
+      expect(status).toBe(200);
+      const names: string[] = result.records.map((r: Json) => r.name);
+      expect(names.filter((n) => n.startsWith('reference'))).toEqual([]);
+      expect(names).toEqual(expect.arrayContaining(['sample 1', 'synthetic: AT7-01 = AF', 'synthetic: AT7-01 = D1', 'synthetic: LX loop ×2']));
+    });
+
+    it('a hollow spec is not trusted: the reference corpus still supplies coverage', async () => {
+      const hollow = { transactionSet: '214', x12Version: '004010', segments: [], deviations: [], confidence: 1 };
+      const hg = harness(() => llm(hollow));
+      const { conn, map } = await generate(hg, PARTNER_214);
+      await confirmAll(hg, conn.id, map.id);
+      const { result } = await report(hg, map.id);
+      expect(result.records.some((r: Json) => r.name.startsWith('reference'))).toBe(true);
+    });
+
+    it('fails a generated map that mis-reads the file, against the confirmed truth', async () => {
+      // The truth is confirmed with a correct map on this connection…
+      const good = harness(() => llm(SPEC));
+      const { conn, map } = await generate(good, PARTNER_214);
+      await confirmAll(good, conn.id, map.id);
+      // …then a map that reads the state into the city is registered and must fail.
+      const wrong = JSON.parse(JSON.stringify(MAP_214_STATUSEVENT));
+      delete wrong.compiledHash;
+      wrong.rules.find((r: Json) => r.path === 'location.city').source.element = 2;
+      const bad = await good.json(await good.call(`/v1/connections/${conn.id}/maps`, { method: 'POST', body: { rules: wrong } }));
+      const { status, result } = await report(good, bad.id);
+      expect(status).toBe(422);
+      expect(result.records[0].forwardMatch).toBe(false);
+    });
+  });
 });

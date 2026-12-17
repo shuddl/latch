@@ -297,6 +297,8 @@ export function createApp(
         ...(body.guideText ? { guideText: body.guideText } : {}),
         samples,
       });
+      // Keep what was learned: the spec decides what certification must cover (docs/07).
+      await store.putConnectionSpec(tenantId, connection.id, spec);
       const artifact = await generateMap(llm, spec, {
         direction: connection.direction,
         canonicalVersion: '1',
@@ -314,6 +316,17 @@ export function createApp(
       return { status: 201, body: { ...record, lowConfidence } };
     }),
   );
+
+  // What Latch learned from this connection's guide + samples (null until a map is generated).
+  app.get('/v1/connections/:id/spec', async (c) => {
+    const store = c.get('store');
+    const tenantId = c.get('tenantId');
+    const connection = await store.getConnection(tenantId, c.req.param('id'));
+    if (!connection) throw new LatchError('NOT_FOUND', 'Connection not found');
+    const spec = await store.getConnectionSpec(tenantId, connection.id);
+    if (!spec) throw new LatchError('NOT_FOUND', 'No spec yet — generate a map from the guide and samples first.');
+    return c.json(spec);
+  });
 
   // ── Certify (the Proof) ──────────────────────────────────────────────────────
   app.post('/v1/maps/:id/certify', async (c) => {
@@ -339,7 +352,9 @@ export function createApp(
     }
 
     // Every sample is a golden record; each needs a confirmed expected output (docs/07).
-    const corpus = connectionCorpus(def, samples);
+    // With a spec, coverage is the partner's own rules; without one, the set's reference corpus.
+    const spec = await store.getConnectionSpec(tenantId, record.connectionId);
+    const corpus = connectionCorpus(def, samples, spec);
     const result = certify(artifact, corpus);
 
     const cert = await store.createCertification(tenantId, {

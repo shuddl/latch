@@ -24,7 +24,7 @@ const SPEC: LatchSpec = {
   transactionSet: '214',
   x12Version: '004010',
   segments: [],
-  deviations: [],
+  loops: [], deviations: [],
   confidence: 1,
 };
 

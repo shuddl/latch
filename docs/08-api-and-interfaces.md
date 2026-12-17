@@ -40,6 +40,7 @@ PATCH  /v1/maps/:id                         Override a mapping rule → re-cert 
 
 ### Certification (the proof)
 ```
+GET    /v1/connections/:id/spec           The Latch Spec learned from the guide + samples (drives what certification covers)
 GET    /v1/maps/:id/samples               The map's reading of each uploaded sample, for the operator to review
 POST   /v1/connections/:id/samples/:hash/confirm   Lock the reviewed expected output for one sample (forward-oracle anchor)
 POST   /v1/maps/:id/certify               Synthesize corpus (if needed) + inject + score → { jobId } (202)

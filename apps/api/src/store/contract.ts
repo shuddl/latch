@@ -90,6 +90,25 @@ export function runStoreContract(makeStore: () => Promise<Store> | Store) {
     expect(await store.getSamples('default', connection.id)).toEqual(['A', 'B', 'C']);
   });
 
+  it('connection spec: latest wins and is tenant-scoped', async () => {
+    const { connection } = await seedMap(store, 'default');
+    expect(await store.getConnectionSpec('default', connection.id)).toBeNull();
+    const spec = (codes: string[]) => ({
+      transactionSet: '214',
+      x12Version: '004010',
+      segments: [
+        { tag: 'AT7', required: true, elements: [{ position: 1, name: 'Status', usage: 'required' as const, qualifierCodes: codes, confidence: 1 }] },
+      ],
+      loops: [],
+      deviations: [],
+      confidence: 1,
+    });
+    await store.putConnectionSpec('default', connection.id, spec(['X1']));
+    await store.putConnectionSpec('default', connection.id, spec(['X1', 'D1']));
+    expect((await store.getConnectionSpec('default', connection.id))?.segments[0]?.elements[0]?.qualifierCodes).toEqual(['X1', 'D1']);
+    expect(await store.getConnectionSpec('other', connection.id)).toBeNull();
+  });
+
   it('sample anchors: confirmations are stored per sample hash and tenant-scoped', async () => {
     const { connection } = await seedMap(store, 'default');
     expect(await store.getSampleAnchors('default', connection.id)).toEqual({});
