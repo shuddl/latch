@@ -15,7 +15,9 @@ import {
   type ParticipantConfig,
   type ParticipantSnapshot,
   type SignedManifest,
+  exportPrivateKey,
   generateKeyPair,
+  importPrivateKey,
 } from '@latch/handshake';
 
 /** The subset of `DurableObjectStorage` the host needs (so it can be tested without workerd). */
@@ -56,9 +58,11 @@ export class HandshakeHost {
     const keys = await generateKeyPair();
     await this.storage.put(K_SEED, seed);
     await this.storage.put(K_PUB, keys.publicKey);
-    // privateKey is a non-extractable CryptoKey at runtime; DO storage persists it via
-    // structured clone (it is never serialized to JSON, so it never leaves the runtime).
-    await this.storage.put(K_PRIV, keys.privateKey);
+    // A CryptoKey cannot be structured-cloned into Durable Object storage on Workers
+    // (DataCloneError), so the session key is persisted as exported PKCS#8 bytes and
+    // re-imported on every load. It is a per-session key that lives only in this DO's
+    // storage (encrypted at rest by the platform) and is never returned by any route.
+    await this.storage.put(K_PRIV, await exportPrivateKey(keys.privateKey));
   }
 
   /** The party's pinned public key (base64 SPKI), for the peer/orchestrator to learn. */
@@ -96,9 +100,9 @@ export class HandshakeHost {
     const seed = await this.storage.get<HostSeed>(K_SEED);
     if (!seed) throw new Error('handshake host not configured');
     const publicKey = await this.storage.get<string>(K_PUB);
-    const privateKey = await this.storage.get(K_PRIV);
-    if (!publicKey || privateKey === undefined) throw new Error('handshake host missing session keys');
-    const keys: KeyPair = { publicKey, privateKey };
+    const storedKey = await this.storage.get<string>(K_PRIV);
+    if (!publicKey || typeof storedKey !== 'string') throw new Error('handshake host missing session keys');
+    const keys: KeyPair = { publicKey, privateKey: await importPrivateKey(storedKey) };
     const runCorpus = await this.runCorpusFactory();
     const cfg: ParticipantConfig = { ...seed, keys, runCorpus };
     const snapshot = await this.storage.get<ParticipantSnapshot>(K_SNAP);

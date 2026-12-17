@@ -13,14 +13,21 @@ const FIXTURE_214 = readFileSync(
 ).trim();
 const CASES: GoldenCase[] = [{ name: '214-real', input: FIXTURE_214 }];
 
-/** A faithful stand-in for DurableObjectStorage: a Map with structured-clone-ish semantics. */
+/** A stand-in for DurableObjectStorage that keeps its two properties the host depends on:
+ *  values are structured-cloned on the way in and out, and — unlike Node — the Workers
+ *  runtime refuses to clone a CryptoKey (DataCloneError). Holding a key by reference here
+ *  once hid a crash that only appeared in production. */
 class MemoryStorage implements HostStorage {
   private readonly m = new Map<string, unknown>();
   async get<T>(key: string): Promise<T | undefined> {
-    return this.m.get(key) as T | undefined;
+    const v = this.m.get(key);
+    return v === undefined ? undefined : (structuredClone(v) as T);
   }
   async put<T>(key: string, value: T): Promise<void> {
-    this.m.set(key, value);
+    if (value instanceof CryptoKey) {
+      throw new DOMException('Could not serialize object of type "CryptoKey".', 'DataCloneError');
+    }
+    this.m.set(key, structuredClone(value));
   }
 }
 

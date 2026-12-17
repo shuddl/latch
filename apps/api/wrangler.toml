@@ -37,11 +37,18 @@ queue = "txn-egress"
 binding = "RECERT"
 queue = "recert"
 
+# Where inbound messages go when they can never be processed (the consumer sends them
+# here with a reason) or when retries are exhausted (dead_letter_queue below).
+[[queues.producers]]
+binding = "TXN_DLQ"
+queue = "txn-ingest-dlq"
+
 # Inbound transaction processing (the queue consumer in src/index.ts).
 [[queues.consumers]]
 queue = "txn-ingest"
 max_batch_size = 10
 max_retries = 3
+dead_letter_queue = "txn-ingest-dlq"
 
 [durable_objects]
 bindings = [

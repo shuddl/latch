@@ -6,6 +6,8 @@ export interface Env {
   LATCH_R2: R2Bucket;
   TXN_INGEST: Queue;
   TXN_EGRESS: Queue;
+  /** Inbound messages that can never be processed, with the reason (see queue.ts). */
+  TXN_DLQ: Queue;
   RECERT: Queue;
   CONNECTION_DO: DurableObjectNamespace;
   HANDSHAKE_DO: DurableObjectNamespace;

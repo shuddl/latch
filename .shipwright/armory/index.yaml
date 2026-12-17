@@ -1,0 +1,8 @@
+# Local armory — existing repo playbooks registered as artifacts (reused, not regenerated).
+artifacts:
+  - {id: workerd-integration-testing, path: .claude/skills/workerd-integration-testing/SKILL.md, tags: [workers, durable-objects, queues, integration-test], class: software, risk: high, reuse_count: 1, provisional: true}
+  - {id: real-guide-mapgen-quality, path: .claude/skills/real-guide-mapgen-quality/SKILL.md, tags: [llm, eval, mapgen], class: software, risk: high, reuse_count: 1, provisional: true}
+  - {id: workers-deploy-provisioning, path: .claude/skills/workers-deploy-provisioning/SKILL.md, tags: [cloudflare, deploy, provisioning], class: software, risk: high, reuse_count: 1, provisional: true}
+  - {id: sftp-workers-transport, path: .claude/skills/sftp-workers-transport/SKILL.md, tags: [sftp, transport], class: software, risk: high, reuse_count: 1, provisional: true}
+  - {id: as2-workers-adapter, path: .claude/skills/as2-workers-adapter/SKILL.md, tags: [as2, smime, mdn], class: software, risk: critical, reuse_count: 1, provisional: true}
+  - {id: clerk-multitenant-flip, path: .claude/skills/clerk-multitenant-flip/SKILL.md, tags: [auth, clerk, multi-tenant], class: software, risk: high, reuse_count: 1, provisional: true}

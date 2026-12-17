@@ -8,7 +8,8 @@
     "deploy": "wrangler deploy",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:workers": "vitest run --config vitest.workers.config.ts"
   },
   "dependencies": {
     "@latch/canonical": "workspace:*",
@@ -22,13 +23,14 @@
     "@latch/spec": "workspace:*",
     "@latch/transform": "workspace:*",
     "@latch/verify": "workspace:*",
-    "hono": "^4.6.3",
-    "zod": "^3.23.8"
+    "hono": "^4.13.27",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^4.20240925.0",
+    "@cloudflare/vitest-plugin": "^1.12.1",
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^22.7.0",
     "typescript": "^5.6.2",
-    "wrangler": "^3.78.0"
+    "wrangler": "^4.175.0"
   }
 }
