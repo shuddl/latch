@@ -145,15 +145,48 @@
     {
       "ts": "2026-12-17T01:40:37.278Z",
       "type": "map-render"
+    },
+    {
+      "ts": "2026-12-17T01:44:22.838Z",
+      "type": "task-done",
+      "task": "T-009",
+      "size": "S"
+    },
+    {
+      "ts": "2026-12-17T01:44:22.881Z",
+      "type": "map-render"
+    },
+    {
+      "ts": "2026-12-17T01:44:22.957Z",
+      "type": "gate",
+      "gate": "runs-for-real",
+      "verdict": "PASS",
+      "criteriaPass": 5,
+      "criteriaTotal": 5,
+      "rework": 0
+    },
+    {
+      "ts": "2026-12-17T01:44:22.992Z",
+      "type": "hold",
+      "task": "H-1"
+    },
+    {
+      "ts": "2026-12-17T01:44:23.025Z",
+      "type": "relay-stop",
+      "reason": "hold"
+    },
+    {
+      "ts": "2026-12-17T01:44:23.074Z",
+      "type": "map-render"
     }
   ],
   "rollup": {
-    "computedAt": "2026-12-17T01:40:37.278Z",
-    "eventCount": 29,
-    "firstPassGateRate": null,
-    "gatesSeen": 0,
+    "computedAt": "2026-12-17T01:44:23.074Z",
+    "eventCount": 35,
+    "firstPassGateRate": 1,
+    "gatesSeen": 1,
     "reworkRatio": 0,
-    "tasksDone": 7,
+    "tasksDone": 8,
     "reworkTasks": 0,
     "avgCycleMinutes": {
       "S": 0.6,
@@ -161,13 +194,15 @@
     },
     "mapFreshness": null,
     "stateWrites": 0,
-    "mapRenders": 9,
+    "mapRenders": 11,
     "armoryForged": 0,
     "armoryReused": 6,
     "armoryReuseRate": null,
     "relayIdleEvents": 0,
-    "relayStops": [],
-    "holds": 0,
+    "relayStops": [
+      "hold"
+    ],
+    "holds": 1,
     "capabilityGaps": 0,
     "dodBeforeExecution": 1
   },
