@@ -205,8 +205,8 @@ flowchart TD
 | T-012 | Synthetic coverage cases from the samples | done | builder | T-011 | M | one valid case per unexercised qualifier code and loop shape, plus sample-derived malformed cases, all parse/reject as intended :: unit tests | Build extra test files automatically from the partner's real ones |
 | T-013 | Certify and self-heal use the spec-backed corpus | done | builder | T-012 | M | spec-backed connection has 0 reference records; ≥3 broken-map tests fail; unit + Workers tests green :: `pnpm test && pnpm test:workers` | Prove each map against that partner's rules |
 | T-014 | Guide upload: text and PDF | done | builder | T-010 | M | PDF ≤5MB stored in R2 and sent to the model as a document block; oversize/non-PDF refused (≥4 tests) :: `pnpm test` | Accept the partner's PDF guide |
-| T-015 | UI: guide + sample upload and map generation | todo | builder | T-014 | M | upload files, detect the document type, generate or fall back to the standard map; component tests :: `pnpm test` | Drop the guide and files in the browser |
-| T-016 | UI: review-and-confirm panel | todo | builder | T-015 | M | each sample's reading shown; confirm unlocks certification; component tests :: `pnpm test` | Check what Latch read from each file and say it is right |
+| T-015 | UI: guide + sample upload and map generation | done | builder | T-014 | M | upload files, detect the document type, generate or fall back to the standard map; component tests :: `pnpm test` | Drop the guide and files in the browser |
+| T-016 | UI: review-and-confirm panel | done | builder | T-015 | M | each sample's reading shown; confirm unlocks certification; component tests :: `pnpm test` | Check what Latch read from each file and say it is right |
 | T-017 | Browser flows: non-fixture 214 and 204 | todo | builder | T-013,T-016 | M | both flows reach Certified + Live with a stubbed model, 0 console errors :: `pnpm e2e` | A robot runs the whole setup for two kinds of document |
 | T-018 | AI regression set and runner | todo | builder | T-013 | M | ≥8 cases over ≥4 document types; `pnpm eval:mapgen` prints pass-rate; `--check` compares to baseline :: `pnpm eval:mapgen` with a stub model | Build the scorecard for how often the AI is right |
 | T-019 | Record the real AI baseline | needs-human | operator | T-018 | S | baseline file from the real Anthropic API committed :: `pnpm eval:mapgen` with the key | Measure the real AI once you add the key |
@@ -225,6 +225,8 @@ Size values: S (<10 min) | M (10-30 min) | L (must be split)
 ## Completed Tasks
 | ID | Title | Phase | Completed At | Verified |
 |----|-------|-------|--------------|----------|
+| T-016 | UI: review-and-confirm panel | proof-real | 2026-12-18T06:26Z | ✅ |
+| T-015 | UI: guide + sample upload and map generation | proof-real | 2026-12-18T06:26Z | ✅ |
 | T-014 | Guide upload: text and PDF | proof-real | 2026-12-17T02:10Z | ✅ |
 | T-013 | Certify and self-heal use the spec-backed corpus | proof-real | 2026-12-17T02:07Z | ✅ |
 | T-012 | Synthetic coverage cases from the samples | proof-real | 2026-12-17T02:07Z | ✅ |
@@ -259,6 +261,8 @@ Size values: S (<10 min) | M (10-30 min) | L (must be split)
 - 2026-12-17T02:07Z · builder · T-012 · done · evidence: spec-corpus.test buildSpecCorpus (5 tests: derived cases, deterministic, correct map passes) green
 - 2026-12-17T02:07Z · builder · T-013 · done · evidence: 3 broken-map tests fail as intended (990 decline, 214 wrong element, 204 delivery) + app.test zero reference records; 244 unit + 17 Workers green
 - 2026-12-17T02:10Z · builder · T-014 · done · evidence: app.test 'companion guide upload' (5 tests) + store contract + app.wtest PDF upload on R2 green; llm.test document block
+- 2026-12-18T06:26Z · builder · T-015 · done · evidence: pnpm e2e partner-flow.spec (upload, type detection, non-EDI refused) green; typecheck/lint clean
+- 2026-12-18T06:26Z · builder · T-016 · done · evidence: review.test.tsx (6 tests) + e2e review→confirm→certify→live, 0 console errors; screenshot reviewed
 
 ## Capability Gaps
 - (none)

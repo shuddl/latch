@@ -169,7 +169,14 @@ export function createApp(
 
   // ── Health ─────────────────────────────────────────────────────────────────
   app.get('/v1/health', (c) =>
-    c.json({ status: 'ok', service: 'latch-api', tenant: c.get('tenantId'), time: new Date().toISOString() }),
+    c.json({
+      status: 'ok',
+      service: 'latch-api',
+      tenant: c.get('tenantId'),
+      time: new Date().toISOString(),
+      // Whether this server can build maps from a guide (an AI key is configured).
+      aiMapGeneration: c.get('llm') !== null,
+    }),
   );
 
   // ── Partners ─────────────────────────────────────────────────────────────────

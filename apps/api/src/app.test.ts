@@ -85,7 +85,10 @@ describe('control-plane API', () => {
   it('health is ok', async () => {
     const res = await h.call('/v1/health');
     expect(res.status).toBe(200);
-    expect((await h.json(res)).status).toBe('ok');
+    const body = await h.json(res);
+    expect(body.status).toBe('ok');
+    expect(body.aiMapGeneration).toBe(false); // no AI key in this harness
+    expect((await harness(() => fakeLlm()).json(await harness(() => fakeLlm()).call('/v1/health'))).aiMapGeneration).toBe(true);
   });
 
   it('runs the full hero flow: onboard → certify (PASS) → report → go-live', async () => {
