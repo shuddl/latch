@@ -19,7 +19,8 @@
     "migrate:local": "node scripts/migrate.mjs --local",
     "test:workers": "pnpm --filter @latch/api test:workers",
     "e2e": "playwright test --trace off",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "eval:mapgen": "node scripts/eval-mapgen.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.12.0",

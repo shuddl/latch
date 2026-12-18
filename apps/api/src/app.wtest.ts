@@ -73,3 +73,21 @@ describe('one origin for the app and the API', () => {
     expect(missingApi.headers.get('content-type')).toMatch(/application\/json/);
   });
 });
+
+describe('companion guide on the Workers runtime', () => {
+  it('accepts a PDF upload into R2 and refuses a non-PDF', async () => {
+    const { SELF } = await import('cloudflare:test');
+    const { conn } = await onboard(FIXTURE_214);
+    const pdf = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37, 0x0a]);
+    const upload = (bytes: Uint8Array) =>
+      SELF.fetch(`https://latch.test/v1/connections/${conn.id}/guide`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/pdf' },
+        body: bytes,
+      });
+    const ok = await upload(pdf);
+    expect(ok.status).toBe(201);
+    expect(await ok.json()).toMatchObject({ kind: 'pdf', bytes: pdf.byteLength });
+    expect((await upload(new TextEncoder().encode('not a pdf'))).status).toBe(400);
+  });
+});

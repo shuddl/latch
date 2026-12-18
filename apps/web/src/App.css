@@ -221,3 +221,47 @@ button.conn-card:active {
     flex-wrap: wrap;
   }
 }
+
+/* Onboarding: file pickers and the informational notice. */
+.dropzone-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+}
+.file-pick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: var(--s-2) var(--s-4);
+  border: var(--border);
+  border-color: var(--ink-200);
+  border-radius: var(--radius);
+  background: var(--paper-raised);
+  font-size: var(--t-sm);
+  font-weight: 550;
+  cursor: pointer;
+}
+/* The native input stays in the accessibility tree and keyboard order; only its chrome is hidden. */
+.file-pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.file-pick:focus-within {
+  outline: 2px solid var(--ink-900);
+  outline-offset: 1px;
+}
+.textarea-short {
+  min-height: 96px;
+}
+.notice-banner {
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--radius);
+  background: var(--attention-soft);
+  color: var(--ink-700);
+  font-size: var(--t-sm);
+  margin-bottom: var(--s-4);
+}

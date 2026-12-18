@@ -4,6 +4,7 @@
 import { defineConfig } from '@playwright/test';
 
 const PORT = 8799;
+const AI_STUB_PORT = 8798;
 const external = process.env.E2E_BASE_URL;
 const baseURL = external ?? `http://127.0.0.1:${PORT}`;
 
@@ -17,15 +18,26 @@ export default defineConfig({
   ...(external
     ? {}
     : {
-        webServer: {
-          // Fresh local state each run: build the web app, apply migrations, start the Worker.
-          command:
-            'pnpm --filter @latch/web build && cd apps/api && rm -rf .wrangler/e2e && ' +
-            'npx wrangler d1 migrations apply latch --local --persist-to .wrangler/e2e && ' +
-            `npx wrangler dev --local --port ${PORT} --persist-to .wrangler/e2e`,
-          url: `${baseURL}/v1/health`,
-          reuseExistingServer: false,
-          timeout: 180_000,
-        },
+        webServer: [
+          {
+            // The AI model is the one outside service the flow depends on; a local stand-in
+            // keeps the "guide → generated map" path deterministic and offline.
+            command: `node e2e/stub/anthropic.mjs ${AI_STUB_PORT}`,
+            url: `http://127.0.0.1:${AI_STUB_PORT}/`,
+            reuseExistingServer: false,
+            timeout: 30_000,
+          },
+          {
+            // Fresh local state each run: build the web app, apply migrations, start the Worker.
+            command:
+              'pnpm --filter @latch/web build && cd apps/api && rm -rf .wrangler/e2e && ' +
+              'npx wrangler d1 migrations apply latch --local --persist-to .wrangler/e2e && ' +
+              `npx wrangler dev --local --port ${PORT} --persist-to .wrangler/e2e ` +
+              `--var ANTHROPIC_API_KEY:e2e-stand-in --var ANTHROPIC_BASE_URL:http://127.0.0.1:${AI_STUB_PORT}`,
+            url: `${baseURL}/v1/health`,
+            reuseExistingServer: false,
+            timeout: 180_000,
+          },
+        ],
       }),
 });

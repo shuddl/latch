@@ -11,6 +11,7 @@ import type {
   Partner,
   Transaction,
 } from './types';
+import type { ReviewSample } from './components/SampleReview';
 
 /** One party in a bilateral handshake request (the product's own input: a map + samples). */
 export interface HandshakePartyInput {
@@ -58,6 +59,7 @@ const post = <T>(path: string, body?: unknown) =>
   call<T>(path, { method: 'POST', ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 export const api = {
+  health: () => call<{ status: string; aiMapGeneration: boolean }>('/v1/health'),
   listConnections: () => call<Connection[]>('/v1/connections'),
   getConnection: (id: string) =>
     call<Connection & { maps: MapRecord[]; activeMap: MapRecord | null; latestCert: Certification | null }>(
@@ -75,6 +77,23 @@ export const api = {
   addSamples: (connectionId: string, samples: string[]) =>
     post<{ sampleCount: number }>(`/v1/connections/${connectionId}/samples`, { samples }),
   registerMap: (connectionId: string) => post<MapRecord>(`/v1/connections/${connectionId}/maps`, {}),
+
+  // The partner's companion guide: pasted text, or their PDF sent byte-for-byte.
+  uploadGuideText: (connectionId: string, text: string) =>
+    post<{ kind: string; bytes: number }>(`/v1/connections/${connectionId}/guide`, { text }),
+  uploadGuidePdf: (connectionId: string, file: Blob) =>
+    call<{ kind: string; bytes: number }>(`/v1/connections/${connectionId}/guide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: file,
+    }),
+  // Build the map from the guide + samples. Only available when `health().aiMapGeneration`.
+  generateMap: (connectionId: string) => post<MapRecord>(`/v1/connections/${connectionId}/generate-map`, {}),
+
+  // What the map read from each uploaded file, and the operator's confirmation of it.
+  getSampleReview: (mapId: string) => call<{ samples: ReviewSample[] }>(`/v1/maps/${mapId}/samples`),
+  confirmSample: (connectionId: string, hash: string, expected: unknown) =>
+    post<{ hash: string }>(`/v1/connections/${connectionId}/samples/${hash}/confirm`, { expected }),
   // A below-bar result comes back as 422 with the cert body — that's a real, renderable
   // outcome (the report shows exactly what fell short), not a transport error.
   certify: async (mapId: string): Promise<Certification> => {

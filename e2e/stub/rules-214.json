@@ -1,0 +1,83 @@
+[
+  {
+    "kind": "const",
+    "path": "kind",
+    "value": "StatusEvent"
+  },
+  {
+    "kind": "const",
+    "path": "canonicalVersion",
+    "value": "1"
+  },
+  {
+    "kind": "element",
+    "path": "shipmentId",
+    "source": {
+      "tag": "B10",
+      "occurrence": 0,
+      "element": 2
+    }
+  },
+  {
+    "kind": "element",
+    "path": "statusCode",
+    "source": {
+      "tag": "AT7",
+      "occurrence": 0,
+      "element": 1
+    }
+  },
+  {
+    "kind": "element",
+    "path": "reasonCode",
+    "source": {
+      "tag": "AT7",
+      "occurrence": 0,
+      "element": 2
+    }
+  },
+  {
+    "kind": "element",
+    "path": "location.city",
+    "source": {
+      "tag": "MS1",
+      "occurrence": 0,
+      "element": 1
+    }
+  },
+  {
+    "kind": "element",
+    "path": "location.state",
+    "source": {
+      "tag": "MS1",
+      "occurrence": 0,
+      "element": 2
+    }
+  },
+  {
+    "kind": "element",
+    "path": "location.country",
+    "source": {
+      "tag": "MS1",
+      "occurrence": 0,
+      "element": 3
+    }
+  },
+  {
+    "kind": "derived",
+    "path": "occurredAt",
+    "transform": "dateTimeToIso",
+    "inputs": [
+      {
+        "tag": "AT7",
+        "occurrence": 0,
+        "element": 5
+      },
+      {
+        "tag": "AT7",
+        "occurrence": 0,
+        "element": 6
+      }
+    ]
+  }
+]
