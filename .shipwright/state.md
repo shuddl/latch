@@ -8,8 +8,8 @@
 - **Last Updated**: 2026-12-17
 - **Current Release**: mvp
 - **Current Phase**: proof-real
-- **Status**: in-progress
-- **Baton**: builder
+- **Status**: hold
+- **Baton**: operator
 
 Status values: in-progress | gate-check | hold | blocked | passed | complete
 Baton values: none | pathfinder | forgemaster | builder | operator | sentinel
@@ -207,8 +207,8 @@ flowchart TD
 | T-014 | Guide upload: text and PDF | done | builder | T-010 | M | PDF ≤5MB stored in R2 and sent to the model as a document block; oversize/non-PDF refused (≥4 tests) :: `pnpm test` | Accept the partner's PDF guide |
 | T-015 | UI: guide + sample upload and map generation | done | builder | T-014 | M | upload files, detect the document type, generate or fall back to the standard map; component tests :: `pnpm test` | Drop the guide and files in the browser |
 | T-016 | UI: review-and-confirm panel | done | builder | T-015 | M | each sample's reading shown; confirm unlocks certification; component tests :: `pnpm test` | Check what Latch read from each file and say it is right |
-| T-017 | Browser flows: non-fixture 214 and 204 | todo | builder | T-013,T-016 | M | both flows reach Certified + Live with a stubbed model, 0 console errors :: `pnpm e2e` | A robot runs the whole setup for two kinds of document |
-| T-018 | AI regression set and runner | todo | builder | T-013 | M | ≥8 cases over ≥4 document types; `pnpm eval:mapgen` prints pass-rate; `--check` compares to baseline :: `pnpm eval:mapgen` with a stub model | Build the scorecard for how often the AI is right |
+| T-017 | Browser flows: non-fixture 214 and 204 | done | builder | T-013,T-016 | M | both flows reach Certified + Live with a stubbed model, 0 console errors :: `pnpm e2e` | A robot runs the whole setup for two kinds of document |
+| T-018 | AI regression set and runner | done | builder | T-013 | M | ≥8 cases over ≥4 document types; `pnpm eval:mapgen` prints pass-rate; `--check` compares to baseline :: `pnpm eval:mapgen` with a stub model | Build the scorecard for how often the AI is right |
 | T-019 | Record the real AI baseline | needs-human | operator | T-018 | S | baseline file from the real Anthropic API committed :: `pnpm eval:mapgen` with the key | Measure the real AI once you add the key |
 
 Status values: todo | in-progress | done | blocked | needs-human
@@ -219,12 +219,14 @@ Size values: S (<10 min) | M (10-30 min) | L (must be split)
 |----|-----|--------|-------|----------------|
 | H-0 | Approve the End-State Contract | resolved | 2026-11-19 | — |
 | H-1 | Merge pull request #31 (phase 1) so the next phase starts from main | resolved | 2026-12-17 | — |
-| H-2 | Add the Anthropic API key as a session secret so AI map quality can be measured | waiting | 2026-12-17 | needed in phase proof-real |
+| H-2 | Add the Anthropic API key to this environment so the real AI baseline can be recorded (`pnpm eval:mapgen --baseline`, about twenty requests) | waiting | 2026-12-17 | blocks T-019 and the proof-real gate |
 | H-3 | Grant Cloudflare access and approve creating the database, storage, queues and site | waiting | 2026-12-17 | needed in phase deploy |
 
 ## Completed Tasks
 | ID | Title | Phase | Completed At | Verified |
 |----|-------|-------|--------------|----------|
+| T-018 | AI regression set and runner | proof-real | 2026-12-18T06:31Z | ✅ |
+| T-017 | Browser flows: non-fixture 214 and 204 | proof-real | 2026-12-18T06:28Z | ✅ |
 | T-016 | UI: review-and-confirm panel | proof-real | 2026-12-18T06:26Z | ✅ |
 | T-015 | UI: guide + sample upload and map generation | proof-real | 2026-12-18T06:26Z | ✅ |
 | T-014 | Guide upload: text and PDF | proof-real | 2026-12-17T02:10Z | ✅ |
@@ -263,6 +265,9 @@ Size values: S (<10 min) | M (10-30 min) | L (must be split)
 - 2026-12-17T02:10Z · builder · T-014 · done · evidence: app.test 'companion guide upload' (5 tests) + store contract + app.wtest PDF upload on R2 green; llm.test document block
 - 2026-12-18T06:26Z · builder · T-015 · done · evidence: pnpm e2e partner-flow.spec (upload, type detection, non-EDI refused) green; typecheck/lint clean
 - 2026-12-18T06:26Z · builder · T-016 · done · evidence: review.test.tsx (6 tests) + e2e review→confirm→certify→live, 0 console errors; screenshot reviewed
+- 2026-12-18T06:28Z · builder · T-017 · done · evidence: pnpm e2e: 5 passed — non-demo 214 + 204 guide→generated map (model stand-in)→review→confirm→Certified→Live, 0 console errors; 214 certified on partner corpus (no reference records)
+- 2026-12-18T06:31Z · builder · T-018 · done · evidence: packages/mapgen/eval/harness.test.ts (3 tests): 10 cases over 5 document types, perfect stand-in 100%, broken stand-in caught; pnpm eval:mapgen exits non-zero with a plain message when no key
+- 2026-12-18 · relay · HOLD · 9/10 tasks done; T-019 (real AI baseline) and gate criterion G-4 wait on the Anthropic API key (H-2) · packages/mapgen/eval
 
 ## Capability Gaps
 - (none)
@@ -290,7 +295,10 @@ Size values: S (<10 min) | M (10-30 min) | L (must be split)
 | 2026-11-19 | Auth included as the last phase | Owner answer; CLAUDE.md §2.3 | yes |
 | 2026-12-17 | Use @cloudflare/vitest-plugin, not vitest-pool-workers | The latter is deprecated upstream | yes |
 | 2026-12-17 | Stay on hono 4.x (patched) rather than 5.x | Advisory fixed in 4.13.16+; major migration not needed for the finish line | yes |
+| 2026-12-18 | AI client moved to the official SDK; default model claude-opus-5-5 | Current API guidance; ANTHROPIC_MODEL still overrides | yes |
+| 2026-12-18 | Browser tests use a local stand-in for the AI model | The model is the one outside dependency; everything else in the flow is real | yes |
 | 2026-12-17 | Unprocessable queue messages are dead-lettered by the consumer with a reason | A silent ack loses freight data | yes |
 
 ## Metrics Snapshot
 - Phase runs-for-real: 9/9 tasks done, 0 rework, gate PASS 5/5 on first attempt. Finish line: 3/18 checks closed (D-4, D-5, D-6).
+- Phase proof-real: 9/10 tasks done, 0 rework; gate not yet run (waits on the API key). D-1 and D-3 evidence in hand (browser flows for 214 + 204; spec-driven corpus), to be closed at the gate.

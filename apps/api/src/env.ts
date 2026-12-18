@@ -19,6 +19,8 @@ export interface Env {
   // Build/heal-time only (never used in the per-transaction runtime).
   ANTHROPIC_API_KEY?: string;
   ANTHROPIC_MODEL?: string;
+  /** Override the AI endpoint (tests point this at a local stand-in). */
+  ANTHROPIC_BASE_URL?: string;
 }
 
 import type { Store } from './store/store';
