@@ -211,7 +211,7 @@ flowchart TD
 | T-018 | AI regression set and runner | done | builder | T-013 | M | ≥8 cases over ≥4 document types; `pnpm eval:mapgen` prints pass-rate; `--check` compares to baseline :: `pnpm eval:mapgen` with a stub model | Build the scorecard for how often the AI is right |
 | T-019 | Record the real AI baseline | needs-human | operator | T-018 | S | baseline file from the real Anthropic API committed :: `pnpm eval:mapgen` with the key | Measure the real AI once you add the key |
 
-Status values: todo | in-progress | done | blocked | needs-human
+Status values: todo, in-progress, done, blocked, needs-human
 Size values: S (<10 min) | M (10-30 min) | L (must be split)
 
 ## Human Lane
