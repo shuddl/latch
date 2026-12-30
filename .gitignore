@@ -485,3 +485,6 @@ FodyWeavers.xsd
 test-results/
 playwright-report/
 .shipwright/metrics.json
+
+# AI regression run output (the baseline is committed; each run's result is not)
+packages/mapgen/eval/last-run.json

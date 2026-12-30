@@ -21,6 +21,7 @@ const app = createApp(
       ? createAnthropicClient({
           apiKey: env.ANTHROPIC_API_KEY,
           ...(env.ANTHROPIC_MODEL ? { model: env.ANTHROPIC_MODEL } : {}),
+          ...(env.ANTHROPIC_BASE_URL ? { baseUrl: env.ANTHROPIC_BASE_URL } : {}),
         })
       : null,
   // Per-tenant rate limiting on KV (a soft limit; fails open on a KV hiccup).

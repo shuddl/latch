@@ -27,10 +27,21 @@ export const specSegmentSchema = z.object({
 });
 export type SpecSegment = z.infer<typeof specSegmentSchema>;
 
+/** A repeating group of segments (an X12 loop): the segment that opens each repetition and
+ *  the segments that belong inside it. Certification must exercise it once and repeated. */
+export const specLoopSchema = z.object({
+  anchor: z.string(),
+  segments: z.array(z.string()),
+  maxRepeat: z.number().int().positive().optional(),
+});
+export type SpecLoop = z.infer<typeof specLoopSchema>;
+
 export const latchSpecSchema = z.object({
   transactionSet: z.string(),
   x12Version: z.string(),
   segments: z.array(specSegmentSchema),
+  /** The partner's loops, as their guide defines them. */
+  loops: z.array(specLoopSchema).default([]),
   /** Where the guide and the real sample files disagree — learned, not ignored (docs/03). */
   deviations: z.array(z.string()).default([]),
   /** Overall ingestor confidence [0,1]. */

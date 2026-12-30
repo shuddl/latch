@@ -1,0 +1,111 @@
+/* "Check what we read" — each partner file as a sheet of plain facts. Colour marks proof
+   state only (amber = needs a check, green = confirmed), always paired with an icon + label. */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+  max-width: 720px;
+}
+.review-head h2 {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-xl);
+}
+.review-head p {
+  margin: 0;
+  max-width: 60ch;
+}
+
+.review-file {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-5);
+  background: var(--paper-raised);
+  border: var(--border);
+  /* The left edge carries the file's state, so a long list can be scanned at a glance. */
+  border-left: 4px solid var(--attention);
+  border-radius: var(--radius);
+}
+.review-file[data-state='confirmed'] {
+  border-left-color: var(--proven);
+}
+.review-file[data-state='unreadable'] {
+  border-left-color: var(--failed);
+}
+.review-file > .btn {
+  align-self: flex-start;
+}
+
+.review-file-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.review-file-head h3 {
+  margin: 0;
+  font-size: var(--t-lg);
+}
+.review-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  font-weight: 550;
+}
+.review-badge[data-tone='proven'] {
+  color: var(--proven);
+}
+.review-badge[data-tone='attention'] {
+  color: var(--attention);
+}
+
+.review-kind {
+  margin: 0 0 var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--ink-500);
+}
+.review-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.review-fact {
+  display: grid;
+  grid-template-columns: minmax(140px, 2fr) 3fr;
+  gap: var(--s-4);
+  padding: var(--s-2) 0;
+  border-top: 1px solid var(--ink-100);
+}
+.review-fact dt {
+  color: var(--ink-500);
+  font-size: var(--t-sm);
+}
+.review-fact dd {
+  margin: 0;
+  /* Values come straight from the partner's file; a fixed-width face keeps codes legible. */
+  font-family: var(--font-mono);
+  font-size: var(--t-sm);
+  color: var(--ink-900);
+  overflow-wrap: anywhere;
+}
+
+.review-unreadable {
+  margin: 0;
+  color: var(--failed);
+  font-size: var(--t-sm);
+}
+.review-hint {
+  font-size: var(--t-sm);
+}
+
+@media (max-width: 560px) {
+  .review-file {
+    padding: var(--s-4);
+  }
+  .review-fact {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

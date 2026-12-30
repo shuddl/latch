@@ -1,0 +1,230 @@
+[
+  {
+    "kind": "const",
+    "path": "kind",
+    "value": "Tender"
+  },
+  {
+    "kind": "const",
+    "path": "canonicalVersion",
+    "value": "1"
+  },
+  {
+    "kind": "element",
+    "path": "shipmentId",
+    "source": {
+      "tag": "B2",
+      "occurrence": 0,
+      "element": 4
+    }
+  },
+  {
+    "kind": "element",
+    "path": "scac",
+    "source": {
+      "tag": "B2",
+      "occurrence": 0,
+      "element": 2
+    }
+  },
+  {
+    "kind": "codemap",
+    "path": "purpose",
+    "source": {
+      "tag": "B2A",
+      "occurrence": 0,
+      "element": 1
+    },
+    "table": {
+      "00": "original",
+      "01": "cancel",
+      "04": "replace"
+    },
+    "onMiss": "unset"
+  },
+  {
+    "kind": "loop",
+    "path": "stops",
+    "anchor": "S5",
+    "fields": [
+      {
+        "kind": "element",
+        "path": "sequence",
+        "source": {
+          "tag": "S5",
+          "occurrence": 0,
+          "element": 1
+        },
+        "cast": "number"
+      },
+      {
+        "kind": "codemap",
+        "path": "type",
+        "source": {
+          "tag": "S5",
+          "occurrence": 0,
+          "element": 2
+        },
+        "table": {
+          "CL": "pickup",
+          "LD": "pickup",
+          "PL": "pickup",
+          "CU": "delivery",
+          "UL": "delivery",
+          "PU": "delivery"
+        },
+        "onMiss": "unset"
+      },
+      {
+        "kind": "codemap",
+        "path": "party.role",
+        "source": {
+          "tag": "N1",
+          "occurrence": 0,
+          "element": 1
+        },
+        "table": {
+          "SH": "shipper",
+          "CN": "consignee",
+          "BT": "billTo",
+          "CA": "carrier",
+          "BR": "broker"
+        },
+        "onMiss": "unset"
+      },
+      {
+        "kind": "element",
+        "path": "party.name",
+        "source": {
+          "tag": "N1",
+          "occurrence": 0,
+          "element": 2
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.idQualifier",
+        "source": {
+          "tag": "N1",
+          "occurrence": 0,
+          "element": 3
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.id",
+        "source": {
+          "tag": "N1",
+          "occurrence": 0,
+          "element": 4
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.address.line1",
+        "source": {
+          "tag": "N3",
+          "occurrence": 0,
+          "element": 1
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.address.city",
+        "source": {
+          "tag": "N4",
+          "occurrence": 0,
+          "element": 1
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.address.state",
+        "source": {
+          "tag": "N4",
+          "occurrence": 0,
+          "element": 2
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.address.postalCode",
+        "source": {
+          "tag": "N4",
+          "occurrence": 0,
+          "element": 3
+        }
+      },
+      {
+        "kind": "element",
+        "path": "party.address.country",
+        "source": {
+          "tag": "N4",
+          "occurrence": 0,
+          "element": 4
+        }
+      }
+    ]
+  },
+  {
+    "kind": "loop",
+    "path": "freight",
+    "anchor": "AT8",
+    "fields": [
+      {
+        "kind": "element",
+        "path": "weight",
+        "source": {
+          "tag": "AT8",
+          "occurrence": 0,
+          "element": 3
+        },
+        "cast": "number"
+      },
+      {
+        "kind": "element",
+        "path": "weightUom",
+        "source": {
+          "tag": "AT8",
+          "occurrence": 0,
+          "element": 2
+        }
+      },
+      {
+        "kind": "element",
+        "path": "pieces",
+        "source": {
+          "tag": "AT8",
+          "occurrence": 0,
+          "element": 4
+        },
+        "cast": "number"
+      }
+    ]
+  },
+  {
+    "kind": "loop",
+    "path": "references",
+    "anchor": "L11",
+    "fields": [
+      {
+        "kind": "element",
+        "path": "value",
+        "source": {
+          "tag": "L11",
+          "occurrence": 0,
+          "element": 1
+        }
+      },
+      {
+        "kind": "element",
+        "path": "qualifier",
+        "source": {
+          "tag": "L11",
+          "occurrence": 0,
+          "element": 2
+        }
+      }
+    ]
+  }
+]

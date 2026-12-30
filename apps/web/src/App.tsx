@@ -10,12 +10,12 @@ import { CertProgress } from './components/CertProgress';
 import { CertificationReport } from './components/CertificationReport';
 import { ConnectionDetail } from './components/ConnectionDetail';
 import { HandshakeManifest } from './components/HandshakeManifest';
+import { SampleReview, type ReviewSample } from './components/SampleReview';
 import './App.css';
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type View = 'dashboard' | 'onboard' | 'connect';
-type Phase = 'partner' | 'drop' | 'certifying' | 'report';
+type Phase = 'partner' | 'drop' | 'certifying' | 'review' | 'report';
 
 export function App() {
   const [view, setView] = useState<View>('dashboard');
@@ -109,46 +109,136 @@ function Dashboard({
   );
 }
 
+/** The document types Latch can certify, by X12 transaction-set code. */
+const DOCUMENT_TYPES: Record<string, string> = {
+  '214': '214 Shipment Status',
+  '204': '204 Load Tender',
+  '990': '990 Tender Response',
+  '210': '210 Freight Invoice',
+  '211': '211 Bill of Lading',
+};
+
+/** Read the transaction-set code from a file's ST segment (e.g. "~ST*214*0001~"). */
+export function detectDocumentType(edi: string): string | null {
+  const match = /(?:^|[~\n])\s*ST\*(\d{3})\*/.exec(edi);
+  return match ? match[1]! : null;
+}
+
+/** Split pasted text into separate interchanges (each starts with an ISA segment). */
+export function splitSamples(text: string): string[] {
+  return text
+    .split(/(?=ISA\*)/)
+    .map((s) => s.trim())
+    .filter((s) => s.startsWith('ISA*'));
+}
+
 function Onboard({ onDone }: { onDone: () => void }) {
   const [phase, setPhase] = useState<Phase>('partner');
   const [name, setName] = useState('');
   const [edi, setEdi] = useState('');
+  const [guideText, setGuideText] = useState('');
+  const [guideFile, setGuideFile] = useState<File | null>(null);
   const [step, setStep] = useState(0);
   const [report, setReport] = useState<CertificationReportData | null>(null);
   const [connId, setConnId] = useState<string | null>(null);
+  const [mapId, setMapId] = useState<string | null>(null);
+  const [review, setReview] = useState<ReviewSample[]>([]);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [goLive, setGoLive] = useState<'idle' | 'busy' | 'done'>('idle');
   const [error, setError] = useState<string | null>(null);
 
-  async function buildAndCertify() {
+  const samples = splitSamples(edi);
+  const docType = samples[0] ? detectDocumentType(samples[0]) : null;
+  const supported = docType !== null && docType in DOCUMENT_TYPES;
+  const hasGuide = guideFile !== null || guideText.trim() !== '';
+
+  const fail = (e: unknown, back: Phase) => {
+    setError(e instanceof ApiError ? e.message : 'Something went wrong. Check the API is running.');
+    setPhase(back);
+  };
+
+  async function addSampleFiles(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    const texts = await Promise.all([...files].map((f) => f.text()));
+    setEdi((current) => [current.trim(), ...texts.map((t) => t.trim())].filter(Boolean).join('\n'));
+  }
+
+  // Steps 1–3 of the timeline: read the guide, learn from the files, build the map.
+  async function build() {
+    if (!docType || !supported) return;
     setError(null);
+    setNotice(null);
     setPhase('certifying');
     setStep(0);
     try {
-      await sleep(300);
-      setStep(1);
       const partner = await api.createPartner(name.trim() || 'New partner');
-      await sleep(180);
       const conn = await api.createConnection({
         partnerId: partner.id,
         direction: 'inbound',
-        transactionSet: '214',
+        transactionSet: docType,
         connectivity: { type: 'sftp', secretRef: 'demo' },
       });
       setConnId(conn.id);
-      await api.addSamples(conn.id, [edi.trim()]);
+      if (guideFile) await api.uploadGuidePdf(conn.id, guideFile);
+      else if (guideText.trim()) await api.uploadGuideText(conn.id, guideText.trim());
+      setStep(1);
+      await api.addSamples(conn.id, samples);
+      setStep(2);
+
+      // Build the map from the guide when this server can; otherwise use the standard map
+      // for the document type and say so.
+      const { aiMapGeneration } = await api.health();
+      const map = aiMapGeneration ? await api.generateMap(conn.id) : await api.registerMap(conn.id);
+      if (!aiMapGeneration) {
+        setNotice(
+          `Map generation from the guide is switched off on this server, so the standard ${DOCUMENT_TYPES[docType]} map was used.`,
+        );
+      }
+      setMapId(map.id);
       setStep(3);
-      const map = await api.registerMap(conn.id);
-      await sleep(180);
-      setStep(4);
-      const cert = await api.certify(map.id);
+
+      const { samples: read } = await api.getSampleReview(map.id);
+      setReview(read);
+      if (read.every((s) => s.reading !== null && s.confirmedBy !== null)) {
+        await certify(map.id);
+      } else {
+        setPhase('review');
+      }
+    } catch (e) {
+      fail(e, 'drop');
+    }
+  }
+
+  async function confirm(sample: ReviewSample) {
+    if (!connId || !mapId || sample.reading === null) return;
+    setConfirming(sample.hash);
+    setError(null);
+    try {
+      // Send back exactly what was shown, so what gets locked is what was read on screen.
+      await api.confirmSample(connId, sample.hash, sample.reading);
+      setReview((await api.getSampleReview(mapId)).samples);
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Could not save that confirmation.');
+    } finally {
+      setConfirming(null);
+    }
+  }
+
+  // Steps 4–7 of the timeline: generate cases, inject, prove, score.
+  async function certify(id: string) {
+    setError(null);
+    setPhase('certifying');
+    setStep(4);
+    try {
+      const cert = await api.certify(id);
       setStep(6);
       const data = await api.getReport(cert.id);
       setStep(7);
       setReport(data);
       setPhase('report');
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Something went wrong. Check the API is running.');
-      setPhase('drop');
+      fail(e, 'review');
     }
   }
 
@@ -168,9 +258,7 @@ function Onboard({ onDone }: { onDone: () => void }) {
     <main className="container">
       <div className="page-head">
         <div>
-          <h1>
-            {phase === 'report' ? 'Certification' : phase === 'certifying' ? 'Certifying' : 'New connection'}
-          </h1>
+          <h1>{phase === 'report' ? 'Certification' : phase === 'partner' || phase === 'drop' ? 'New connection' : 'Certifying'}</h1>
           {phase !== 'report' && (
             <p className="muted">Three steps: add a partner, drop samples, watch it certify.</p>
           )}
@@ -180,7 +268,8 @@ function Onboard({ onDone }: { onDone: () => void }) {
         </button>
       </div>
 
-      {error && <div className="error-banner">{error}</div>}
+      {error && <div className="error-banner" role="alert">{error}</div>}
+      {notice && phase !== 'partner' && phase !== 'drop' && <div className="notice-banner">{notice}</div>}
 
       {phase === 'partner' && (
         <div className="wizard">
@@ -207,27 +296,75 @@ function Onboard({ onDone }: { onDone: () => void }) {
         <div className="wizard">
           <div className="dropzone">
             <div className="field">
-              <label htmlFor="edi">Drop the companion guide + sample EDI</label>
+              <label htmlFor="edi">Sample EDI files from the partner</label>
               <textarea
                 id="edi"
                 className="textarea"
-                placeholder="Paste a sample EDI file…"
+                placeholder="Paste one or more sample files…"
                 value={edi}
                 onChange={(e) => setEdi(e.target.value)}
               />
             </div>
-            <button className="linklike" onClick={() => setEdi(SAMPLE_214)} type="button">
-              Use a sample 214
-            </button>
+            <div className="dropzone-actions">
+              <label className="file-pick">
+                <input type="file" multiple accept=".edi,.txt,.x12,text/plain" onChange={(e) => void addSampleFiles(e.target.files)} />
+                Choose sample files
+              </label>
+              <button className="linklike" onClick={() => setEdi(SAMPLE_214)} type="button">
+                Use a sample 214
+              </button>
+            </div>
           </div>
-          {edi.trim() && (
+
+          <div className="dropzone">
+            <div className="field">
+              <label htmlFor="guide">Companion guide (optional)</label>
+              <textarea
+                id="guide"
+                className="textarea textarea-short"
+                placeholder="Paste the guide's text, or choose its PDF below…"
+                value={guideText}
+                onChange={(e) => setGuideText(e.target.value)}
+                disabled={guideFile !== null}
+              />
+            </div>
+            <div className="dropzone-actions">
+              <label className="file-pick">
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  aria-label="Companion guide PDF"
+                  onChange={(e) => setGuideFile(e.target.files?.[0] ?? null)}
+                />
+                {guideFile ? guideFile.name : 'Choose the guide PDF'}
+              </label>
+              {guideFile && (
+                <button className="linklike" type="button" onClick={() => setGuideFile(null)}>
+                  Remove
+                </button>
+              )}
+            </div>
+          </div>
+
+          {samples.length > 0 && supported && (
             <div className="detected">
-              <span aria-hidden>✓</span> Found a <strong>214 Shipment Status</strong> sample, X12 004010. Ready to
-              build &amp; certify.
+              <span aria-hidden>✓</span>
+              <span>
+                Found {samples.length === 1 ? 'a' : samples.length} <strong>{DOCUMENT_TYPES[docType!]}</strong>{' '}
+                {samples.length === 1 ? 'sample' : 'samples'}
+                {hasGuide ? ' and a companion guide' : ''}. Ready to build &amp; certify.
+              </span>
+            </div>
+          )}
+          {edi.trim() !== '' && !supported && (
+            <div className="error-banner" role="alert">
+              {docType
+                ? `Latch does not certify ${docType} documents yet. It handles ${Object.keys(DOCUMENT_TYPES).join(', ')}.`
+                : 'That does not look like an EDI file. A sample starts with an ISA segment and contains an ST segment.'}
             </div>
           )}
           <div className="wizard-actions">
-            <button className="btn btn-primary" onClick={buildAndCertify} disabled={!edi.trim()}>
+            <button className="btn btn-primary" onClick={() => void build()} disabled={!supported}>
               Build &amp; certify
             </button>
           </div>
@@ -239,6 +376,15 @@ function Onboard({ onDone }: { onDone: () => void }) {
           <span className="steps-label">Proving the map</span>
           <CertProgress active={step} />
         </div>
+      )}
+
+      {phase === 'review' && mapId && (
+        <SampleReview
+          samples={review}
+          onConfirm={(s) => void confirm(s)}
+          onCertify={() => void certify(mapId)}
+          busyHash={confirming}
+        />
       )}
 
       {phase === 'report' && report && (

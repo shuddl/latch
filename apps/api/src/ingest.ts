@@ -56,7 +56,8 @@ async function detectAndRecordDrift(
 
   // Shadow re-certify against the SAME corpus the map was certified on (every sample +
   // its confirmed expected output), plus the drift case.
-  const shadow = shadowReCertify(artifact, connectionCorpus(def, samples), driftCase(`drift-${txnId}`, raw));
+  const spec = await store.getConnectionSpec(tenantId, connection.id);
+  const shadow = shadowReCertify(artifact, connectionCorpus(def, samples, spec), driftCase(`drift-${txnId}`, raw));
   const decision = decideHeal(findings, shadow);
 
   return store.createDriftEvent(tenantId, {

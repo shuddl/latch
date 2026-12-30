@@ -2,7 +2,14 @@
 // certifies a map — used by `certify` and by self-heal's shadow re-certification — so both
 // grade against every uploaded sample and its operator-confirmed expected output.
 
-import { buildConnectionCorpus, type GoldenCorpus } from '@latch/verify';
+import {
+  buildConnectionCorpus,
+  buildSpecCorpus,
+  coverageFromSpec,
+  referenceExpectation,
+  type GoldenCorpus,
+} from '@latch/verify';
+import type { LatchSpec } from '@latch/spec';
 import type { CanonicalRecord } from '@latch/canonical';
 import type { Store } from './store/store';
 import type { TransactionSetDef } from './transaction-sets';
@@ -40,11 +47,37 @@ export async function loadSamples(store: Store, tenantId: string, connectionId: 
   return out;
 }
 
-/** The golden corpus for a connection: its samples (anchored) + the set's coverage cases. */
-export function connectionCorpus(def: TransactionSetDef, samples: ConnectionSample[]): GoldenCorpus {
-  return buildConnectionCorpus(
-    def.buildCorpus,
-    def.referenceFixture,
-    samples.map((s) => ({ input: s.input, ...(s.expected ? { expectedCanonical: s.expected } : {}) })),
+/** A spec can drive certification only if it actually names what must be covered. An empty
+ *  or hollow spec would make every coverage score trivially 100%, so it is not trusted. */
+export function specIsUsable(spec: LatchSpec | null): spec is LatchSpec {
+  return spec !== null && coverageFromSpec(spec).requiredSegments.length > 0;
+}
+
+/**
+ * The golden corpus for a connection. Once the partner's guide has been read into a usable
+ * spec, coverage and synthetic cases come from THAT spec and the partner's own samples.
+ * Otherwise (a hand-registered map, or a hollow spec) the set's standard reference corpus
+ * supplies coverage. Either way every sample needs a confirmed expectation; the built-in one
+ * applies only to the byte-identical reference fixture.
+ */
+export function connectionCorpus(
+  def: TransactionSetDef,
+  samples: ConnectionSample[],
+  spec: LatchSpec | null = null,
+): GoldenCorpus {
+  if (!specIsUsable(spec)) {
+    return buildConnectionCorpus(
+      def.buildCorpus,
+      def.referenceFixture,
+      samples.map((s) => ({ input: s.input, ...(s.expected ? { expectedCanonical: s.expected } : {}) })),
+    );
+  }
+  const builtIn = referenceExpectation(def.buildCorpus, def.referenceFixture);
+  return buildSpecCorpus(
+    spec,
+    samples.map((s) => {
+      const expected = s.expected ?? (s.input === def.referenceFixture ? builtIn : undefined);
+      return { input: s.input, ...(expected ? { expectedCanonical: expected } : {}) };
+    }),
   );
 }

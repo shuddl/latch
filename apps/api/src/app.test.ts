@@ -85,7 +85,10 @@ describe('control-plane API', () => {
   it('health is ok', async () => {
     const res = await h.call('/v1/health');
     expect(res.status).toBe(200);
-    expect((await h.json(res)).status).toBe('ok');
+    const body = await h.json(res);
+    expect(body.status).toBe('ok');
+    expect(body.aiMapGeneration).toBe(false); // no AI key in this harness
+    expect((await harness(() => fakeLlm()).json(await harness(() => fakeLlm()).call('/v1/health'))).aiMapGeneration).toBe(true);
   });
 
   it('runs the full hero flow: onboard → certify (PASS) → report → go-live', async () => {
@@ -521,6 +524,188 @@ describe('control-plane API', () => {
       expect(res.drift).toBeTruthy();
       expect(JSON.parse(res.drift.detail).shadowPassed).toBe(true);
       expect(res.drift.status).toBe('auto_applied');
+    });
+  });
+
+  // ── Certification against the partner's own rules (spec-backed corpus) ─────────
+  describe('a connection with a spec is certified against that spec', () => {
+    const PARTNER_214 = FIXTURE_214.replace('0510938', '7777001').replace('MEMPHIS*TN', 'CHICAGO*IL');
+    const SPEC = {
+      transactionSet: '214',
+      x12Version: '004010',
+      segments: [
+        { tag: 'B10', required: true, elements: [{ position: 2, name: 'PRO', usage: 'required', confidence: 1 }] },
+        { tag: 'LX', required: true, maxUse: 99, elements: [{ position: 1, name: 'Line', usage: 'required', confidence: 1 }] },
+        { tag: 'AT7', required: true, elements: [{ position: 1, name: 'Status', usage: 'required', qualifierCodes: ['X1', 'AF', 'D1'], confidence: 1 }] },
+      ],
+      loops: [{ anchor: 'LX', segments: ['AT7', 'MS1'] }],
+      deviations: [],
+      confidence: 1,
+    };
+    // Build-time AI stand-in: `rules` for the map prompt, `spec` for the ingest prompt.
+    const llm = (spec: unknown, rules: unknown = MAP_214_STATUSEVENT.rules): LlmClient => ({
+      extractJson: async ({ system }) => (system.includes('transform rules') ? rules : spec),
+    });
+
+    async function generate(hg: Harness, sample: string) {
+      const partner = await hg.json(await hg.call('/v1/partners', { method: 'POST', body: { name: 'Partner' } }));
+      const conn = await hg.json(
+        await hg.call('/v1/connections', {
+          method: 'POST',
+          body: { partnerId: partner.id, direction: 'inbound', transactionSet: '214', connectivity: { type: 'api' } },
+        }),
+      );
+      await hg.call(`/v1/connections/${conn.id}/samples`, { method: 'POST', body: { samples: [sample] } });
+      const map = await hg.json(await hg.call(`/v1/connections/${conn.id}/generate-map`, { method: 'POST', body: {} }));
+      return { conn, map };
+    }
+    async function confirmAll(hg: Harness, connId: string, mapId: string) {
+      const { samples } = await hg.json(await hg.call(`/v1/maps/${mapId}/samples`));
+      for (const s of samples) {
+        await hg.call(`/v1/connections/${connId}/samples/${s.hash}/confirm`, { method: 'POST', body: { expected: s.reading } });
+      }
+    }
+    const report = async (hg: Harness, mapId: string) => {
+      const res = await hg.call(`/v1/maps/${mapId}/certify`, { method: 'POST', body: {} });
+      const cert = await hg.json(res);
+      return { status: res.status, result: (await hg.json(await hg.call(`/v1/certifications/${cert.id}/report`))).result };
+    };
+
+    it('stores the spec and exposes it', async () => {
+      const hg = harness(() => llm(SPEC));
+      const { conn } = await generate(hg, PARTNER_214);
+      const res = await hg.call(`/v1/connections/${conn.id}/spec`);
+      expect(res.status).toBe(200);
+      expect((await hg.json(res)).loops).toEqual([{ anchor: 'LX', segments: ['AT7', 'MS1'] }]);
+      expect((await h.call(`/v1/connections/${conn.id}/spec`)).status).toBe(404); // none on a fresh store
+    });
+
+    it('certifies on the partner corpus with zero reference records', async () => {
+      const hg = harness(() => llm(SPEC));
+      const { conn, map } = await generate(hg, PARTNER_214);
+      await confirmAll(hg, conn.id, map.id);
+      const { status, result } = await report(hg, map.id);
+      expect(result.shortfalls).toEqual([]);
+      expect(status).toBe(200);
+      const names: string[] = result.records.map((r: Json) => r.name);
+      expect(names.filter((n) => n.startsWith('reference'))).toEqual([]);
+      expect(names).toEqual(expect.arrayContaining(['sample 1', 'synthetic: AT7-01 = AF', 'synthetic: AT7-01 = D1', 'synthetic: LX loop ×2']));
+    });
+
+    it('a hollow spec is not trusted: the reference corpus still supplies coverage', async () => {
+      const hollow = { transactionSet: '214', x12Version: '004010', segments: [], deviations: [], confidence: 1 };
+      const hg = harness(() => llm(hollow));
+      const { conn, map } = await generate(hg, PARTNER_214);
+      await confirmAll(hg, conn.id, map.id);
+      const { result } = await report(hg, map.id);
+      expect(result.records.some((r: Json) => r.name.startsWith('reference'))).toBe(true);
+    });
+
+    it('fails a generated map that mis-reads the file, against the confirmed truth', async () => {
+      // The truth is confirmed with a correct map on this connection…
+      const good = harness(() => llm(SPEC));
+      const { conn, map } = await generate(good, PARTNER_214);
+      await confirmAll(good, conn.id, map.id);
+      // …then a map that reads the state into the city is registered and must fail.
+      const wrong = JSON.parse(JSON.stringify(MAP_214_STATUSEVENT));
+      delete wrong.compiledHash;
+      wrong.rules.find((r: Json) => r.path === 'location.city').source.element = 2;
+      const bad = await good.json(await good.call(`/v1/connections/${conn.id}/maps`, { method: 'POST', body: { rules: wrong } }));
+      const { status, result } = await report(good, bad.id);
+      expect(status).toBe(422);
+      expect(result.records[0].forwardMatch).toBe(false);
+    });
+  });
+
+  // ── Companion guide upload ──────────────────────────────────────────────────────
+  describe('companion guide upload', () => {
+    const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 0x0a, 0x25, 0xe2, 0xe3]); // "%PDF-1.4…"
+    const SPEC = {
+      transactionSet: '214',
+      x12Version: '004010',
+      segments: [{ tag: 'B10', required: true, elements: [{ position: 2, name: 'PRO', usage: 'required', confidence: 1 }] }],
+      loops: [],
+      deviations: [],
+      confidence: 1,
+    };
+    /** Build-time AI stand-in that records what it was sent. */
+    function recordingLlm() {
+      const seen: Parameters<LlmClient['extractJson']>[0][] = [];
+      const client: LlmClient = {
+        extractJson: async (opts) => {
+          seen.push(opts);
+          return opts.system.includes('transform rules') ? MAP_214_STATUSEVENT.rules : SPEC;
+        },
+      };
+      return { client, seen };
+    }
+    function rig() {
+      const { client, seen } = recordingLlm();
+      const store = new InMemoryStore();
+      const app = createApp(() => store, () => client);
+      const send = (path: string, init: RequestInit) => app.request(path, init, ENV);
+      const postJson = (path: string, body: unknown) =>
+        send(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { send, postJson, seen };
+    }
+    async function connection(r: ReturnType<typeof rig>) {
+      const partner = (await (await r.postJson('/v1/partners', { name: 'P' })).json()) as Json;
+      const conn = (await (
+        await r.postJson('/v1/connections', { partnerId: partner.id, direction: 'inbound', transactionSet: '214', connectivity: { type: 'api' } })
+      ).json()) as Json;
+      await r.postJson(`/v1/connections/${conn.id}/samples`, { samples: [FIXTURE_214] });
+      return conn;
+    }
+    const uploadPdf = (r: ReturnType<typeof rig>, connId: string, bytes: Uint8Array, type = 'application/pdf') =>
+      r.send(`/v1/connections/${connId}/guide`, { method: 'POST', headers: { 'Content-Type': type }, body: bytes });
+
+    it('stores a PDF and hands it to the model as a document when generating the map', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const up = await uploadPdf(r, conn.id, PDF);
+      expect(up.status).toBe(201);
+      expect(await up.json()).toMatchObject({ kind: 'pdf', bytes: PDF.byteLength });
+
+      expect((await r.postJson(`/v1/connections/${conn.id}/generate-map`, {})).status).toBe(201);
+      const ingest = r.seen.find((o) => !o.system.includes('transform rules'))!;
+      expect(ingest.documents).toEqual([{ mediaType: 'application/pdf', base64: Buffer.from(PDF).toString('base64') }]);
+      expect(ingest.user).toContain('attached PDF');
+    });
+
+    it('stores pasted text and sends it inline, with no document', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const up = await r.postJson(`/v1/connections/${conn.id}/guide`, { text: 'B10-02 carries the PRO number.' });
+      expect(up.status).toBe(201);
+      await r.postJson(`/v1/connections/${conn.id}/generate-map`, {});
+      const ingest = r.seen.find((o) => !o.system.includes('transform rules'))!;
+      expect(ingest.user).toContain('B10-02 carries the PRO number.');
+      expect(ingest.documents).toBeUndefined();
+    });
+
+    it('refuses a file that is not a PDF, in plain words', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const res = await uploadPdf(r, conn.id, new TextEncoder().encode('PK\u0003\u0004 this is a zip'));
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Json).error.message).toMatch(/not a PDF/);
+    });
+
+    it('refuses a PDF over the 5MB limit', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      const big = new Uint8Array(5_000_001);
+      big.set(PDF);
+      const res = await uploadPdf(r, conn.id, big);
+      expect(res.status).toBe(413);
+      expect(((await res.json()) as Json).error.message).toMatch(/5MB limit/);
+    });
+
+    it('refuses an unsupported content type and an unknown connection', async () => {
+      const r = rig();
+      const conn = await connection(r);
+      expect((await uploadPdf(r, conn.id, PDF, 'application/msword')).status).toBe(415);
+      expect((await uploadPdf(r, 'con_missing', PDF)).status).toBe(404);
     });
   });
 });

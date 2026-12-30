@@ -1,0 +1,29 @@
+{
+  "214": {
+    "transactionSet": "214",
+    "x12Version": "004010",
+    "segments": [
+      { "tag": "B10", "required": true, "elements": [{ "position": 2, "name": "Shipment identification (PRO)", "usage": "required", "confidence": 0.98 }] },
+      { "tag": "L11", "required": false, "maxUse": 5, "elements": [{ "position": 2, "name": "Reference qualifier", "usage": "optional", "qualifierCodes": ["BM"], "confidence": 0.9 }] },
+      { "tag": "LX", "required": true, "maxUse": 99, "elements": [{ "position": 1, "name": "Assigned number", "usage": "required", "confidence": 1 }] },
+      { "tag": "AT7", "required": true, "elements": [{ "position": 1, "name": "Shipment status code", "usage": "required", "qualifierCodes": ["X1", "AF", "D1"], "confidence": 0.95 }] },
+      { "tag": "MS1", "required": false, "elements": [{ "position": 1, "name": "City", "usage": "optional", "confidence": 0.9 }] }
+    ],
+    "loops": [{ "anchor": "LX", "segments": ["AT7", "MS1", "MS2"] }],
+    "deviations": [],
+    "confidence": 0.95
+  },
+  "204": {
+    "transactionSet": "204",
+    "x12Version": "004010",
+    "segments": [
+      { "tag": "B2", "required": true, "elements": [{ "position": 4, "name": "Shipment identification", "usage": "required", "confidence": 0.98 }] },
+      { "tag": "B2A", "required": true, "elements": [{ "position": 1, "name": "Purpose", "usage": "required", "qualifierCodes": ["00", "01"], "confidence": 0.95 }] },
+      { "tag": "S5", "required": true, "maxUse": 999, "elements": [{ "position": 2, "name": "Stop reason", "usage": "required", "qualifierCodes": ["CL", "CU"], "confidence": 0.95 }] },
+      { "tag": "N1", "required": true, "elements": [{ "position": 1, "name": "Entity", "usage": "required", "qualifierCodes": ["SH", "CN"], "confidence": 0.95 }] }
+    ],
+    "loops": [{ "anchor": "S5", "segments": ["G62", "N1", "N3", "N4", "AT8"] }],
+    "deviations": [],
+    "confidence": 0.95
+  }
+}

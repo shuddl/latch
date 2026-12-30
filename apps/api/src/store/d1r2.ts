@@ -10,6 +10,7 @@ import { newId } from '@latch/shared';
 import type { MapArtifact } from '@latch/transform';
 import type { CertificationResult } from '@latch/verify';
 import type { CanonicalRecord } from '@latch/canonical';
+import type { LatchSpec } from '@latch/spec';
 import type {
   Certification,
   Connection,
@@ -25,6 +26,7 @@ import type {
   AccreteSpecData,
   Clock,
   ConfirmedSample,
+  StoredGuide,
   ControlNumbers,
   CreateCertificationData,
   CreateConnectionData,
@@ -235,6 +237,26 @@ export class D1R2Store implements Store {
     const key = this.anchorKey(tenantId, connectionId);
     const current = (await this.getJson<Record<string, ConfirmedSample>>(key)) ?? {};
     await this.putJson(key, { ...current, [sampleHash]: anchor });
+  }
+
+  private connectionSpecKey(tenantId: string, connectionId: string): string {
+    return `connection-specs/${tenantId}/${connectionId}.json`;
+  }
+  async putConnectionSpec(tenantId: string, connectionId: string, spec: LatchSpec): Promise<void> {
+    await this.putJson(this.connectionSpecKey(tenantId, connectionId), spec);
+  }
+  async getConnectionSpec(tenantId: string, connectionId: string): Promise<LatchSpec | null> {
+    return (await this.getJson<LatchSpec>(this.connectionSpecKey(tenantId, connectionId))) ?? null;
+  }
+
+  private guideKey(tenantId: string, connectionId: string): string {
+    return `guides/${tenantId}/${connectionId}.json`;
+  }
+  async putGuide(tenantId: string, connectionId: string, guide: StoredGuide): Promise<void> {
+    await this.putJson(this.guideKey(tenantId, connectionId), guide);
+  }
+  async getGuide(tenantId: string, connectionId: string): Promise<StoredGuide | null> {
+    return (await this.getJson<StoredGuide>(this.guideKey(tenantId, connectionId))) ?? null;
   }
 
   // ── Maps (+ the synthetic spec the FK requires) ──────────────────────────────
